@@ -74,4 +74,4 @@ with 2.3-3.3 kg, without its coils touching. That gives the 20-28 N at the rolle
 ## Changes to the charger board
 
 1. Remove the green PWR LED: it stays lit on battery and costs about 38 mAh a day (calculated from the board schematic).
-2. Cut the TH jumper, then wire the NTC between TH and GND. A second wire goes from TH to the XIAO's GPIO4 pad (MTMS, on the back).
+2. Cut the TH jumper, then wire the NTC between TH and ground (the LOAD- or BATT- pin). A second wire goes from TH to the XIAO's GPIO4 pad (MTMS, on the back).

@@ -30,7 +30,7 @@ PARTS = {
     "RT1": "NTC 10 k, B 3435, taped to the cell",
     "SW1": "Push button (6 x 6 mm tact switch)",
     "R1": "2.2 M", "R2": "2.2 M", "R3": "2.2 M", "R4": "1 M",
-    "C1": "100 nF", "C2": "100 nF", "C4": "100 nF", "C3": "100 uF 10 V low-ESR, at the driver",
+    "C1": "100 nF", "C2": "100 nF", "C4": "100 nF", "C3": "100 uF 16 V low-ESR, at the driver",
 }
 
 # net -> list of (part, pin)
@@ -38,7 +38,7 @@ NETS = {
     "VPANEL": [("PV1", "+"), ("U2", "DCIN+"), ("R3", "1")],
     "VBAT": [("BT1", "+"), ("U2", "BATT+"), ("U2", "BATT pad"), ("R1", "1")],
     "VSYS": [("U2", "LOAD+"), ("U1", "BAT+ pad"), ("U3", "VM"), ("C3", "+")],
-    "GND": [("PV1", "-"), ("U2", "DCIN-"), ("BT1", "-"), ("U2", "BATT-"), ("U2", "LOAD-"), ("U2", "GND"),
+    "GND": [("PV1", "-"), ("U2", "DCIN-"), ("BT1", "-"), ("U2", "BATT-"), ("U2", "LOAD-"),
             ("RT1", "2"), ("U1", "BAT- pad"), ("U1", "GND"), ("U3", "GND"), ("M1", "1 GND"), ("R2", "2"),
             ("R4", "2"), ("C1", "2"), ("C2", "2"), ("C3", "-"), ("SW1", "2"), ("C4", "2")],
     "NTC": [("RT1", "1"), ("U2", "TH"), ("U1", "GPIO4 pad")],
@@ -106,9 +106,9 @@ INK, WIRE, PWR, GNDC, SIG = "#1c1c1c", "#1c1c1c", "#c0392b", "#1c1c1c", "#1f5fa8
 
 class Sheet:
     def __init__(self):
-        self.fig, self.ax = plt.subplots(figsize=(20, 12))
+        self.fig, self.ax = plt.subplots(figsize=(16, 10.4))
         self.ax.set_xlim(0, 200)
-        self.ax.set_ylim(0, 120)
+        self.ax.set_ylim(-3, 127)
         self.ax.set_aspect("equal")
         self.ax.axis("off")
         self.pins = {}
@@ -142,7 +142,7 @@ class Sheet:
         assert a in NETS_OF and NETS_OF[a] == net, (a, net)
         assert b in NETS_OF and NETS_OF[b] == net, (b, net)
         pa, pb = self.pins[a][:2], self.pins[b][:2]
-        self.wire(net, [pa, *via, pb], color, net if label else None, label_at)
+        self.wire(net, [pa, *via, pb], color, net if label is True else label or None, label_at)
         self.drawn.update((a, b))
 
     def flag(self, net, node, length=5.0, color=None):
@@ -175,6 +175,10 @@ class Sheet:
         self.ax.text(x + off[0], y + off[1], net, ha=ha, va=va, fontsize=8.5, color=color, weight="bold",
                      bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=color, lw=1.0))
 
+    def spec(self, x, y, text, color="#555555", ha="left", va="center", size=8.5):
+        """Voltage, current or other value; not part of the net list."""
+        self.ax.text(x, y, text, ha=ha, va=va, fontsize=size, color=color, linespacing=1.35)
+
     def two_pin(self, ref, x, y, horizontal=True, value=None):
         """Small passive between (x, y) and 8 units further; returns its two pin positions."""
         value = value or PARTS[ref]
@@ -182,7 +186,7 @@ class Sheet:
             self.ax.add_patch(Rectangle((x + 2, y - 1.2), 4, 2.4, fc="white", ec=INK, lw=1.4, zorder=3))
             self.ax.plot([x, x + 2], [y, y], color=INK, lw=1.5)
             self.ax.plot([x + 6, x + 8], [y, y], color=INK, lw=1.5)
-            self.ax.text(x + 4, y + 1.8, f"{ref} {value}", ha="center", va="bottom", fontsize=8.5)
+            self.ax.text(x + 4, y + 1.8, f"{ref} {value}", ha="center", va="bottom", fontsize=7.5)
             return (x, y), (x + 8, y)
         self.ax.add_patch(Rectangle((x - 1.2, y - 6), 2.4, 4, fc="white", ec=INK, lw=1.4, zorder=3))
         self.ax.plot([x, x], [y, y - 2], color=INK, lw=1.5)
@@ -210,7 +214,7 @@ def draw():
     s.block("BT1", 4, 64, 26, 16, "18650 pack + protection", right=[("+", 76), ("-", 68)])
     s.block("RT1", 4, 40, 26, 12, "NTC 10 k (on the cell)", right=[("1", 48), ("2", 44)])
     s.block("U2", 52, 38, 34, 72, "Charger bq25185 (#6091)",
-            left=[("DCIN+", 104), ("DCIN-", 98), ("BATT+", 76), ("BATT-", 68), ("TH", 48), ("GND", 44)],
+            left=[("DCIN+", 104), ("DCIN-", 98), ("BATT+", 76), ("BATT-", 68), ("TH", 48)],
             right=[("LOAD+", 104), ("LOAD-", 98), ("BATT pad", 82), ("/CE", 74), ("S2", 68)])
     s.block("U1", 112, 38, 36, 76, "XIAO ESP32C6",
             left=[("BAT+ pad", 108), ("BAT- pad", 102), ("D0 / GPIO0", 94), ("D2 / GPIO2", 88),
@@ -218,7 +222,7 @@ def draw():
             right=[("D5 / GPIO23", 108), ("D3 / GPIO21", 102), ("D4 / GPIO22", 96),
                    ("D6 / GPIO16", 76), ("D8 / GPIO19", 70), ("D9 / GPIO20", 64)])
     s.block("U3", 166, 92, 22, 20, "Driver DRV8838", left=[("VCC", 108), ("PHASE", 102), ("ENABLE", 96)],
-            right=[("OUT1", 106), ("OUT2", 98)], top=[("VM", 172), ("GND", 182)], title_below=True)
+            right=[("OUT1", 106), ("OUT2", 98)], top=[("VM", 174), ("GND", 182)], title_below=True)
     s.block("M1", 166, 52, 22, 28, "Motor + encoder", left=[("4 VCC", 76), ("3 A", 70), ("2 B", 64), ("1 GND", 58)],
             right=[("6 M1", 74), ("5 M2", 66)], title_below=True)
     # power
@@ -227,24 +231,24 @@ def draw():
     s.connect("VBAT", ("BT1", "+"), ("U2", "BATT+"), color=PWR)
     s.connect("GND", ("BT1", "-"), ("U2", "BATT-"), color=GNDC, label=False)
     s.connect("NTC", ("RT1", "1"), ("U2", "TH"))
-    s.connect("GND", ("RT1", "2"), ("U2", "GND"), color=GNDC, label=False)
+    s.flag("GND", ("RT1", "2"), 5)
     s.connect("VSYS", ("U2", "LOAD+"), ("U1", "BAT+ pad"), via=[(98, 104), (98, 108)], color=PWR, label_at=(92, 104))
     s.flag("GND", ("U2", "LOAD-"), 5)
     s.flag("GND", ("U1", "BAT- pad"), 5)
     s.flag("VBAT", ("U2", "BATT pad"), 5)
     s.flag("GND", ("U1", "GND"), 5)
     # signals charger <-> XIAO
-    s.connect("CHG_CE", ("U2", "/CE"), ("U1", "D7 / GPIO17"))
-    s.connect("CHG_STAT", ("U2", "S2"), ("U1", "D10 / GPIO18"))
+    s.connect("CHG_CE", ("U2", "/CE"), ("U1", "D7 / GPIO17"), label="CHG_CE: 3.3 V = stop")
+    s.connect("CHG_STAT", ("U2", "S2"), ("U1", "D10 / GPIO18"), label="CHG_STAT: 0 V = charging")
     s.flag("VBAT_SENSE", ("U1", "D0 / GPIO0"), 4)
     s.flag("VPANEL_SENSE", ("U1", "D2 / GPIO2"), 4)
     s.flag("BUTTON", ("U1", "D1 / GPIO1"), 4)
     s.flag("NTC", ("U1", "GPIO4 pad"), 4)
     # XIAO <-> driver, encoder
-    s.connect("DRV_VCC", ("U1", "D5 / GPIO23"), ("U3", "VCC"))
+    s.connect("DRV_VCC", ("U1", "D5 / GPIO23"), ("U3", "VCC"), label="DRV_VCC 3.3 V")
     s.connect("MOT_PHASE", ("U1", "D3 / GPIO21"), ("U3", "PHASE"))
     s.connect("MOT_ENABLE", ("U1", "D4 / GPIO22"), ("U3", "ENABLE"))
-    s.connect("ENC_VCC", ("U1", "D6 / GPIO16"), ("M1", "4 VCC"))
+    s.connect("ENC_VCC", ("U1", "D6 / GPIO16"), ("M1", "4 VCC"), label="ENC_VCC 3.3 V")
     s.connect("ENC_A", ("U1", "D8 / GPIO19"), ("M1", "3 A"))
     s.connect("ENC_B", ("U1", "D9 / GPIO20"), ("M1", "2 B"))
     s.flag("GND", ("M1", "1 GND"), 5)
@@ -252,6 +256,20 @@ def draw():
     s.flag("GND", ("U3", "GND"), 3.5)
     s.connect("MOT_M1", ("U3", "OUT1"), ("M1", "6 M1"), via=[(198, 106), (198, 74)], label_at=(193.5, 106))
     s.connect("MOT_M2", ("U3", "OUT2"), ("M1", "5 M2"), via=[(193, 98), (193, 66)], label_at=(193, 60.5))
+
+    # voltages and currents (sources: docs/calculations.md, bq25185 datasheet, charger board schematic, firmware/src)
+    s.spec(5.5, 102, "6 V, 167 mA\nin full sun\n110 x 60 mm")
+    s.spec(5.5, 72, "3.0 V empty\n4.2 V full\n2200 mAh")
+    s.spec(5.5, 46, "25 C: 10 k, 0.38 V\n45 C: 4.8 k, 0.18 V")
+    s.spec(41, 103.2, "6 V, max 167 mA", PWR, "center", "top")
+    s.spec(41, 75.2, "3.0-4.2 V", PWR, "center", "top")
+    s.spec(105, 107.2, "3.0-4.5 V", PWR, "center", "top")
+    s.spec(84.5, 53, "Input 3.6-18 V\nLOAD: up to 4.5 V in sun,\nelse the cell's voltage\nCharges to 4.2 V, max 0.5 A\nCuts the cell off at 3.0 V\nTH: 38 uA through the NTC", ha="right")
+    s.spec(146.5, 50, "Logic 3.3 V\nWhole robot asleep:\n24 uA (datasheets)\nRadio on: about\n80 mA (estimate)", ha="right")
+    s.spec(157, 95.2, "PWM 20 kHz", SIG, "center", "top")
+    s.spec(176, 86.6, "VM 0-11 V, max 1.7 A", ha="center")
+    s.spec(177, 46.4, "298:1, average 3.6 V\nMoving: about 0.4 A\nStalled: about 1 A\n(estimates)", ha="center", va="top")
+    s.spec(177, 70, "encoder", ha="center")
 
     # dividers and small parts (bottom row), joined by net names
     def divider(x, top_net, mid_net, r_top, r_bot, cap):
@@ -271,6 +289,9 @@ def draw():
 
     divider(14, "VBAT", "VBAT_SENSE", "R1", "R2", "C1")
     divider(70, "VPANEL", "VPANEL_SENSE", "R3", "R4", "C2")
+    s.spec(30, 27, "half the cell voltage:\n1.5-2.1 V", SIG)
+    s.spec(87.5, 27, "panel voltage / 3.2:\n1.9 V at 6 V", SIG)
+    s.spec(133, 25.5, "3.3 V, pressed = 0 V", SIG, "center")
     # button
     s.free_tag("BUTTON", 128, 20, "left")
     a, b = s.two_pin("SW1", 128, 20, value="button")
@@ -287,15 +308,18 @@ def draw():
     s.free_tag("GND", b[0] + 1.5, 20, "right")
     s.drawn.update({("C3", "+"), ("C3", "-")})
 
-    s.ax.text(4, 119.5, "Solar curtain robot: wiring", ha="left", va="top", fontsize=15, weight="bold", color=INK)
-    notes = ("Same net name = same wire.   Charger board changes: remove the green PWR LED, cut the TH jumper (NTC goes on TH).   "
-             "Not connected: U1 5V and 3V3, U2 S1/VS/IS, U3 VIN and SLEEP.")
-    s.ax.text(100, 4.5, notes, ha="center", va="center", fontsize=9, color=INK)
+    s.ax.text(4, 126, "Solar curtain robot: wiring", ha="left", va="top", fontsize=15, weight="bold", color=INK)
+    s.ax.plot([100, 105], [124.5, 124.5], color=PWR, lw=2.4); s.spec(106, 124.5, "power", INK, size=9.5)
+    s.ax.plot([117, 122], [124.5, 124.5], color=SIG, lw=2.4); s.spec(123, 124.5, "signal, 3.3 V logic", INK, size=9.5)
+    s.ax.plot([147, 152], [124.5, 124.5], color=GNDC, lw=2.4); s.spec(153, 124.5, "ground. Same net name = same wire", INK, size=9.5)
+    notes = ("Charger board changes: remove the green PWR LED, cut the TH jumper (the NTC goes on TH). Ground for the NTC: the LOAD- or BATT- pin.\n"
+             "Not connected: U1 5V and 3V3; U2 S1, VS, IS; U3 VIN and SLEEP.  Design v1: see Known issues in the README before building.")
+    s.spec(100, 0.5, notes, INK, "center", size=9.5)
 
     missing = [n for n in seen if n not in s.drawn]
     assert not missing, f"not drawn: {missing}"
     s.fig.savefig(HERE / "schematic.svg", bbox_inches="tight", pad_inches=0.2)
-    s.fig.savefig(HERE / "schematic.png", dpi=150, bbox_inches="tight", pad_inches=0.2, facecolor="white")
+    s.fig.savefig(HERE / "schematic.png", dpi=200, bbox_inches="tight", pad_inches=0.2, facecolor="white")
     plt.close(s.fig)
 
 

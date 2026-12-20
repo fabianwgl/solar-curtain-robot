@@ -28,6 +28,26 @@ curtain is blocked.
 
 ![Cut through the robot: springs press the drive roller against the rod while it rolls](media/inside.gif)
 
+## Wiring and voltages
+
+[![Wiring of the panel, charger, battery, controller, motor driver and motor, with voltages and currents](electronics/schematic.png)](electronics/schematic.png)
+
+Click the picture for full size. It shows the design as it is now; some parts will change, see "Known issues". Every pin is listed in
+`electronics/wiring.md`.
+
+| Where | Voltage | Current |
+|---|---|---|
+| Solar panel to charger | 6 V at full power; the charger accepts 3.6-18 V | up to 167 mA in full sun |
+| Battery cell | 3.0 V empty, 4.2 V full | charged with what the panel gives, the board's limit is 500 mA |
+| Charger to controller and motor driver | up to 4.5 V in sun, otherwise the cell's voltage | the charger cuts the battery off at about 3.1 A |
+| Controller, encoder and all signals | 3.3 V | whole robot asleep: 24 uA (datasheet values added up). Radio on: about 80 mA (estimate) |
+| Motor | 3.6 V on average, switched at 20 kHz straight from the battery rail | about 0.4 A moving, about 1 A stalled (estimates). Driver limit 1.7 A |
+| Temperature sensor on the cell | 0.38 V at 25 C, 0.18 V at 45 C | 38 uA from the charger |
+| Battery measurement | half the cell voltage, 1.5-2.1 V | below 1 uA |
+| Panel measurement | panel voltage / 3.2, so 1.9 V at 6 V | about 2 uA |
+
+The firmware stops a move when the battery rail sags below 3.1 V, and refuses to move below 3.35 V.
+
 ## Known issues
 
 Found in a design review, not fixed in these files yet:
@@ -46,9 +66,8 @@ Found in a design review, not fixed in these files yet:
    A deep window recess can shade the panel, and a north window may give close to nothing. `docs/calculations.md` and the 3D page still show the old numbers.
 6. **Empty battery.** Below 3.0 V the charger disconnects the cell from its load output, so USB on the XIAO probably cannot revive it. It needs sun or the charger's own USB-C.
 7. **C3 should be 47 uF.** With 100 uF the load rail has about 133 uF; the charger's limit is 100 uF.
-8. **The schematic shows a GND pad on the charger** that the board does not have. Use LOAD- or BATT-.
-9. **The cover bends** about 1.1-1.5 mm under the springs (calculated). It needs two more screws next to them.
-10. **Springs:** the stiffness depends on the free length. For 20-28 N: 2.4-3.6 N/mm at 25 mm, 1.7-2.2 N/mm at 30 mm.
+8. **The cover bends** about 1.1-1.5 mm under the springs (calculated). It needs two more screws next to them.
+9. **Springs:** the stiffness depends on the free length. For 20-28 N: 2.4-3.6 N/mm at 25 mm, 1.7-2.2 N/mm at 30 mm.
 
 ## What is in this folder
 
@@ -124,7 +143,7 @@ Not checked (needs hardware):
 Charger board (Adafruit bq25185), before wiring:
 
 1. Remove the green PWR LED (or its resistor). It hangs on the load rail and is lit on battery too: about 38 mAh/day.
-2. Cut the TH jumper and wire the 10 k NTC between TH and GND, plus one wire from TH to the XIAO's GPIO4 pad (MTMS, back).
+2. Cut the TH jumper and wire the 10 k NTC between TH and ground (the LOAD- or BATT- pin), plus one wire from TH to the XIAO's GPIO4 pad (MTMS, back).
    Tape the NTC to the cell.
 
 Wiring: `electronics/wiring.md`. The XIAO is fed on its BAT pads (back side) from the charger's LOAD output, up to 4.5 V.
