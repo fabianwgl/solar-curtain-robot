@@ -37,14 +37,18 @@ Click the picture for full size. It shows the design as it is now; some parts wi
 
 | Where | Voltage | Current |
 |---|---|---|
-| Solar panel to charger | 6 V at full power; the charger accepts 3.6-18 V | up to 167 mA in full sun |
+| Solar panel to charger | panel rated 6 V; about 4-5 V while charging, because the charger pulls it down (estimate) | up to 167 mA in full sun |
 | Battery cell | 3.0 V empty, 4.2 V full | charged with what the panel gives, the board's limit is 500 mA |
 | Charger to controller and motor driver | up to 4.5 V in sun, otherwise the cell's voltage | the charger cuts the battery off at about 3.1 A |
-| Controller, encoder and all signals | 3.3 V | whole robot asleep: 24 uA (datasheet values added up). Radio on: about 80 mA (estimate) |
-| Motor | 3.6 V on average, switched at 20 kHz straight from the battery rail | about 0.4 A moving, about 1 A stalled (estimates). Driver limit 1.7 A |
+| Controller, encoder and all signals | 3.3 V | whole robot asleep: 24 uA (datasheet values added up). Radio on: about 80 mA on average (estimate), peaks up to 354 mA |
+| Motor | up to 3.6 V on average, switched at 20 kHz straight from the battery rail | about 0.4 A moving, about 1 A stalled (estimates). Driver limit 1.7 A |
 | Temperature sensor on the cell | 0.38 V at 25 C, 0.18 V at 45 C | 38 uA from the charger |
 | Battery measurement | half the cell voltage, 1.5-2.1 V | below 1 uA |
-| Panel measurement | panel voltage / 3.2, so 1.9 V at 6 V | about 2 uA |
+| Panel measurement | panel voltage / 3.2, so 1.9 V at 6 V and about 1.2-1.6 V while charging | about 2 uA |
+
+Use a 6 V panel only. Above about 11.5 V the panel measurement goes over the 3.6 V limit of the controller's pin.
+
+At 3.6 V a blocked motor gives about 2.0 kg cm (calculated), which is the most [Pololu](https://www.pololu.com/product/5199) recommends for this gearbox.
 
 The firmware stops a move when the battery rail sags below 3.1 V, and refuses to move below 3.35 V.
 
@@ -53,7 +57,8 @@ The firmware stops a move when the battery rail sags below 3.1 V, and refuses to
 Found in a design review, not fixed in these files yet:
 
 1. **Battery heat.** Between 45 C (the cell's charging limit) and about 60 C only the firmware stops charging; the charger chip
-   itself allows it. If the firmware hangs, or the NTC is shorted, the cell can be charged too hot in a sunny window.
+   itself allows it. If the firmware hangs while the cell is hot, or the NTC comes off the cell, the cell can be charged too hot
+   in a sunny window. A shorted NTC wire does the opposite: charging stops, and the robot switches off at dark until the next sun.
    Planned: an NTC and resistor that make the charger stop at 45 C by itself, and a watchdog.
 2. **Charging stops after 6 hours of light.** The [bq25185](https://www.ti.com/product/BQ25185) has a 6 h safety timer and the firmware never resets it.
    Planned: pulse /CE during the day.
@@ -65,9 +70,8 @@ Found in a design review, not fixed in these files yet:
    about 24 s per metre (not 20). At the 10.3 N design push the speed is at the "blocked" limit, so the x1.5 margin is not usable.
    A deep window recess can shade the panel, and a north window may give close to nothing. `docs/calculations.md` and the 3D page still show the old numbers.
 6. **Empty battery.** Below 3.0 V the charger disconnects the cell from its load output, so USB on the XIAO probably cannot revive it. It needs sun or the charger's own USB-C.
-7. **C3 should be 47 uF.** With 100 uF the load rail has about 133 uF; the charger's limit is 100 uF.
-8. **The cover bends** about 1.1-1.5 mm under the springs (calculated). It needs two more screws next to them.
-9. **Springs:** the stiffness depends on the free length. For 20-28 N: 2.4-3.6 N/mm at 25 mm, 1.7-2.2 N/mm at 30 mm.
+7. **The cover bends** about 1.1-1.5 mm under the springs (calculated). It needs two more screws next to them.
+8. **Springs:** the stiffness depends on the free length. For 20-28 N: 2.4-3.6 N/mm at 25 mm, 1.7-2.2 N/mm at 30 mm.
 
 ## What is in this folder
 
@@ -147,6 +151,7 @@ Charger board (Adafruit bq25185), before wiring:
    Tape the NTC to the cell.
 
 Wiring: `electronics/wiring.md`. The XIAO is fed on its BAT pads (back side) from the charger's LOAD output, up to 4.5 V.
+The minus pad is next to "D8" and the plus pad is next to "D5" ([Seeed wiki](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/)). C3 is polarised: its plus side goes to VSYS.
 That is inside the limits of the parts behind those pads: [SGM40567](https://www.sg-micro.com/product/SGM40567) 6 V maximum, [SGM6029](https://www.sg-micro.com/product/SGM6029) 5.5 V input
 ([XIAO schematic](https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32C6/XIAO-ESP32-C6_v1.0_SCH_PDF_24028.pdf)).
 The charger's USB-C is not reachable in the body; the XIAO's USB-C is, through the cover. Plugging USB into the XIAO

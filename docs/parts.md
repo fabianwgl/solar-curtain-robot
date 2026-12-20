@@ -3,7 +3,7 @@
 Maker links and maker prices, read in December 2026; they change. Parts without a link are standard parts that any
 electronics or hardware shop has. Quantities are for one robot: double them for a pair.
 
-Read "Known issues" in the README before ordering: C3, RT1 and the springs will change.
+Read "Known issues" in the README before ordering: RT1 and the springs will change.
 
 ## Electronics
 
@@ -18,7 +18,7 @@ Read "Known issues" in the README before ordering: C3, RT1 and the springs will 
 | PV1 | Solar panel 6 V 1 W, 110 x 60 x 3 mm | 1 | sold by many shops | | 166 mA at 6 V. The tray is made for this size |
 | RT1 | NTC 10 k, B 3435 | 1 | any | | The curve the charger chip expects |
 | SW1 | Push button 6 x 6 mm, 4.3 mm high | 1 | any | | |
-| C3 | 100 uF 16 V low ESR, 5 x 11 mm | 1 | any | | At the motor driver |
+| C3 | 47 uF, 16 V or more, low ESR, up to 5 x 11 mm | 1 | any | | At the motor driver, plus side to VSYS. Not bigger: the charger allows 100 uF on its load rail, and the boards already have about 33 uF there |
 | C1, C2, C4 | 100 nF ceramic | 3 | any | | |
 | R1, R2, R3 | 2.2 Mohm | 3 | any | | 5 % parts: set the reading once with the `vbat` command |
 | R4 | 1 Mohm | 1 | any | | |
