@@ -1,0 +1,74 @@
+{
+  "body": {
+    "volume_cm3": 97.8,
+    "size_mm": [
+      180.0,
+      82.7,
+      37.0
+    ]
+  },
+  "cover": {
+    "volume_cm3": 29.1,
+    "size_mm": [
+      160.0,
+      82.7,
+      17.0
+    ]
+  },
+  "arm": {
+    "volume_cm3": 6.4,
+    "size_mm": [
+      59.0,
+      56.0,
+      17.5
+    ]
+  },
+  "roller": {
+    "volume_cm3": 4.1,
+    "size_mm": [
+      19.1,
+      19.1,
+      20.3
+    ]
+  },
+  "yoke_S": {
+    "volume_cm3": 16.6,
+    "size_mm": [
+      79.5,
+      61.0,
+      12.0
+    ]
+  },
+  "yoke_L": {
+    "volume_cm3": 19.5,
+    "size_mm": [
+      94.5,
+      61.0,
+      12.0
+    ]
+  },
+  "idler_spool": {
+    "volume_cm3": 11.3,
+    "size_mm": [
+      28.5,
+      28.5,
+      39.7
+    ]
+  },
+  "spring_cup": {
+    "volume_cm3": 0.5,
+    "size_mm": [
+      9.4,
+      9.4,
+      11.0
+    ]
+  },
+  "panel_frame": {
+    "volume_cm3": 14.8,
+    "size_mm": [
+      135.2,
+      64.6,
+      9.0
+    ]
+  }
+}

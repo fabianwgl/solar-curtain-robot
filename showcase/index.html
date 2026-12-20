@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Solar curtain robot</title>
+<meta name="claude:search" content="Interactive 3D showcase of a do-it-yourself solar robot that hangs on a curtain rod and pushes the curtain open and closed. Open and close the curtains, play the assembly step by step, pull the parts apart, and change the rod size in a cutaway of the drive. Sky blue page with white and orange CAD parts. Also: 3D model viewer, exploded view, assembly animation, product explainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--sky:light-dark(#6bbcf2,#1b5480);--page:light-dark(#ffffff,#0f2f4a);--ink:light-dark(#0b1d2c,#f1f7fc);--soft:light-dark(#35505f,#b9d0e2);--line:light-dark(#0b1d2c2e,#f1f7fc33);--hot:#ff7a1a;--onhot:#1d0d00;--card:light-dark(#ffffff,#0f2f4a);--sun:light-dark(#ffd84f,#7a5c00)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Red Hat Display","Red Hat Text",system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px);font-weight:800}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:800;max-width:22ch;text-wrap:balance}
+h3{font-size:20px;font-weight:700;margin-bottom:10px}
+p{margin:0;max-width:66ch}
+a{color:inherit;text-underline-offset:3px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.wrap{max-width:1240px;margin-inline:auto}
+.band{padding:clamp(40px,6vw,80px) max(5vw,16px)}
+
+/* the stage */
+.hero{background:var(--sky);padding:clamp(18px,2.6vw,32px) max(5vw,16px) 20px;display:flex;flex-direction:column;gap:14px;min-height:min(96vh,940px)}
+.head{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:8px 32px;align-items:end}
+.head p{font-size:15px;justify-self:end;max-width:56ch}
+#stage{position:relative;flex:1;min-height:360px;margin-inline:calc(-1*max(5vw,16px))}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+#view:active{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels span{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:500;line-height:1;padding:5px 8px;border-radius:6px;background:var(--card);color:var(--ink)}
+#labels span::before{content:"";position:absolute;left:-13px;top:50%;width:13px;height:1.5px;background:var(--ink)}
+#labels .l::before{left:auto;right:-13px}
+#labels .l::after{left:auto;right:-17px}
+#labels span::after{content:"";position:absolute;left:-17px;top:50%;width:7px;height:7px;margin-top:-3px;border-radius:50%;background:var(--hot);border:1.5px solid var(--ink)}
+#wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:10px;font-weight:500;padding:16px}
+#wait i{display:block;width:220px;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-inline:auto}
+#wait b{display:block;height:100%;width:0;background:var(--ink)}
+.zoom{position:absolute;right:max(5vw,16px);bottom:8px;display:flex;gap:6px}
+.dock{display:grid;gap:12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.btn{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:10px;background:transparent;font-weight:500;cursor:pointer;white-space:nowrap;flex:none}
+.btn:hover{background:var(--line)}
+.btn[aria-pressed=true],.btn[aria-selected=true]{background:var(--ink);color:var(--sky)}
+.btn.go{background:var(--hot);border-color:var(--hot);color:var(--onhot);font-weight:700}
+.btn.sq{width:44px;padding:0;background:var(--card)}
+.pane{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;min-height:96px;align-content:flex-start}
+.pane[hidden]{display:none}
+.pane .say{flex:1 1 100%;font-size:16px;max-width:none;min-height:48px}
+.pane .say b{font-family:"Red Hat Display",sans-serif}
+.grp{display:flex;gap:6px;flex-wrap:wrap}
+.sl{display:flex;align-items:center;gap:10px;flex:1 1 240px;font-weight:500}
+.sl output{min-width:4.2em;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;height:44px;accent-color:var(--hot);margin:0;min-width:90px}
+
+/* below the stage */
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:28px 36px;margin-top:34px}
+.num{font-size:clamp(44px,6vw,68px);font-weight:800;font-variant-numeric:tabular-nums}
+.num small{font-size:.42em;font-weight:700;margin-left:.18em}
+.figs p{margin-top:6px;color:var(--soft)}
+.sun{background:var(--sun)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px 60px;align-items:start}
+.two p{margin-top:14px}
+.bars{display:grid;gap:12px;position:relative}
+.bar{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;font-weight:500}
+.bar div{position:relative;height:44px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:4px}
+.bar.low i{background:var(--hot)}
+.bar span{position:absolute;top:50%;transform:translateY(-50%);padding-left:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar u{position:absolute;top:-6px;bottom:-6px;width:0;border-left:2px dashed var(--hot)}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 60px;margin-top:34px}
+.parts ul{list-style:none;margin:0;padding:0}
+.parts li{border-top:1.5px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:10px 0;align-items:center}
+.parts li p{font-size:14px;color:var(--soft);grid-column:1}
+.nb{white-space:nowrap}
+.parts li strong{font-weight:700}
+.parts li .btn{grid-column:2;grid-row:1/span 2;border-width:1.5px}
+.hotband{background:var(--hot);color:var(--onhot)}
+.hotband .parts li{border-color:#1d0d0044}
+.hotband .parts ul{font-weight:500}
+.hotband .parts li{display:block}
+footer{background:var(--sky);padding:22px max(5vw,16px);font-size:14px}
+@media(max-width:820px){.head,.two,.parts{grid-template-columns:minmax(0,1fr)}.head p{justify-self:start}.hero{min-height:0}#stage{flex:none;height:min(58vh,520px)}}
+@media(max-width:480px){.btn{padding:0 12px}.tabs{display:grid;grid-template-columns:1fr 1fr}.pane .say{min-height:72px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+
+<section class="hero" id="top">
+  <div class="head">
+    <h1>Solar curtain robot</h1>
+    <p>It hangs on the curtain rod, rolls along it and pushes the rings. The printed parts are the real CAD files. Nothing is built yet: the motion and the curtain are simulated.</p>
+  </div>
+  <div id="stage">
+    <canvas id="view" aria-label="3D view of the curtain robot. Drag to turn it."></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="wait" role="status"><span id="waitText">Loading the 3D parts</span><i><b id="waitBar"></b></i></div>
+    <div class="zoom"><button class="btn sq" id="zin" aria-label="Zoom in">+</button><button class="btn sq" id="zout" aria-label="Zoom out">−</button><button class="btn" id="zreset" style="background:var(--card)">Reset view</button></div>
+  </div>
+  <div class="dock">
+    <div class="tabs" role="tablist" aria-label="What to show">
+      <button class="btn" role="tab" data-mode="window" id="tab-window">In the window</button>
+      <button class="btn" role="tab" data-mode="assembly" id="tab-assembly">Assembly</button>
+      <button class="btn" role="tab" data-mode="exploded" id="tab-exploded">All parts</button>
+      <button class="btn" role="tab" data-mode="grip" id="tab-grip">Grip and rod size</button>
+    </div>
+    <div class="pane" id="pane-window" role="tabpanel" aria-labelledby="tab-window">
+      <p class="say" id="status" role="status"></p>
+      <div class="grp"><button class="btn go" id="close">Close</button><button class="btn go" id="open">Open</button><button class="btn" id="stop">Stop</button></div>
+      <button class="btn" id="block" aria-pressed="false">Block one curtain</button>
+      <div class="grp" id="views"><button class="btn" data-view="close">Close-up</button><button class="btn" data-view="room">From the room</button><button class="btn" data-view="whole">Whole window</button></div>
+      <button class="btn" id="speed" aria-pressed="true">5× speed</button>
+    </div>
+    <div class="pane" id="pane-assembly" role="tabpanel" aria-labelledby="tab-assembly" hidden>
+      <p class="say" id="stepText"></p>
+      <div class="grp"><button class="btn go" id="play">Pause</button><button class="btn" id="prev">Back</button><button class="btn" id="next">Next</button></div>
+      <label class="sl">Step<input type="range" id="time" min="0" max="8" step="0.01" value="0"><output id="timeOut">1 of 8</output></label>
+    </div>
+    <div class="pane" id="pane-exploded" role="tabpanel" aria-labelledby="tab-exploded" hidden>
+      <p class="say" id="partText"></p>
+      <label class="sl">Pull apart<input type="range" id="pull" min="0" max="100" value="100"><output id="pullOut">100 %</output></label>
+    </div>
+    <div class="pane" id="pane-grip" role="tabpanel" aria-labelledby="tab-grip" hidden>
+      <p class="say" id="gripText"></p>
+      <label class="sl">Rod<input type="range" id="rod" min="15" max="40" value="25"><output id="rodOut">25 mm</output></label>
+      <div class="grp" id="cuts"><button class="btn" data-cut="side">Cut from the side</button><button class="btn" data-cut="end">Cut across the rod</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="band"><div class="wrap">
+  <h2>One metre of curtain takes about 20 seconds</h2>
+  <p style="margin-top:14px">Calculated for a 1 kg curtain with the battery at 3.7 V. Nothing has been measured on a real robot yet.</p>
+  <div class="figs">
+    <div><div class="num">10.3<small>N</small></div><p>Push it is designed for. The worst case for a 1 kg curtain is 6.9 N (estimate).</p></div>
+    <div><div class="num">0.3<small>s</small></div><p>Time to stop the motor when something blocks the curtain. It feels this through the motor's encoder (estimate).</p></div>
+    <div><div class="num">24<small>µA</small></div><p>Asleep, added up from datasheets. It wakes for the schedule, the button and a short radio contact.</p></div>
+    <div><div class="num">96<small>days</small></div><p>Without any sun on a 2200 mAh cell, with two moves a day and a radio contact every 5 minutes (estimate).</p></div>
+  </div>
+</div></section>
+
+<section class="band sun"><div class="wrap two">
+  <div><h2>The sun covers it, except on a north window</h2>
+  <p>Charge per day in the worst month, behind glass, from a <span class="nb">110 × 60 mm</span> panel. The robot uses about 18 mAh a day (dashed line). All values are estimates from public solar data.</p>
+  <p>Charging stops when the battery cell reaches 45&nbsp;°C or falls to 0&nbsp;°C.</p></div>
+  <div class="bars" id="bars"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>11 printed pieces, the rest you can buy</h2>
+  <div class="parts"><div><h3>Printed</h3><ul id="printed"></ul></div><div><h3>Bought</h3><ul id="bought"></ul></div></div>
+</div></section>
+
+<section class="band hotband"><div class="wrap">
+  <h2>Measure the curtain before printing</h2>
+  <div class="parts">
+    <div><h3>Measure first</h3><ul>
+      <li>Rod diameter: 15 to 40 mm fits.</li>
+      <li>Fabric between the first two rings: about 270 mm, because it has to go around the robot. With less, the robot sits in front of ring 1 and is tied to it. The curtain edge then stays about 180 mm behind.</li>
+      <li>Rod height above the glass: the panel must look through glass. It can be mounted up to 20 mm lower.</li></ul></div>
+    <div><h3>Checked so far, and what is not</h3><ul>
+      <li>All parts clear each other at 15, 25 and 40 mm rods, in the CAD model.</li>
+      <li>The firmware compiles and its logic tests pass on a computer.</li>
+      <li>Not tried: printing, wiring, real sleep current, real grip on a rod, springs of the right stiffness.</li></ul></div>
+  </div>
+</div></section>
+<footer><div class="wrap">Printed parts: CAD meshes. Motor, boards, battery, screws and springs: simplified drawings at maker sizes. Wires are not shown.</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="robot.js"></script>
+<script src="app.js"></script>
+</body></html>

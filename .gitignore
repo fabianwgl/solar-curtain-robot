@@ -1,0 +1,12 @@
+# build output and caches
+firmware/.pio/
+firmware/src/idf_component.yml
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+
+# personal notes, never shared
+local/
+*.local.*
+.env
