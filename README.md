@@ -3,10 +3,30 @@
 A DIY robot that rides on a curtain rod, pushes the curtain open and closed, and charges itself from a small solar
 panel on the window side. One robot per curtain; two robots make a pair.
 
-![The robot on a rod, seen from the window side](cad/out/view_window_side_25mm.png)
+![Two robots close and open a pair of curtains](media/curtains.gif)
 
 **Status: design v1, do not build it yet.** Nothing has been printed, wired or flashed. A review found problems that are
 not fixed yet, one of them about battery heat. Read "Known issues" first.
+
+## How it works
+
+These are recordings of the 3D simulation in `showcase/`, not of a real robot. The printed parts are the real CAD files. The curtain moves
+are sped up about 6 times.
+
+**It pushes the rings.** The robot sits between the first two rings. Closing, the front bumper pushes ring 1.
+Opening, the rear bumper pushes ring 2. The solar panel faces the window.
+
+![Close-up of one robot pushing the curtain rings along the rod](media/closeup.gif)
+
+**All the parts.** 11 printed pieces; the rest is bought (`docs/parts.md`). Small screws are not labelled and wires are not shown.
+
+![The robot comes apart, every main part is named, and it goes back together](media/parts.gif)
+
+**How it grips the rod.** Two V-shaped idlers carry the weight from above. Two springs press the arm with the motor and roller up
+against the rod from below, so one body fits rods of 15-40 mm (short yokes up to 22 mm, long ones above). The encoder on the motor counts the turns and feels when the
+curtain is blocked.
+
+![Cut through the robot: springs press the drive roller against the rod while it rolls](media/inside.gif)
 
 ## Known issues
 
@@ -44,6 +64,7 @@ Found in a design review, not fixed in these files yet:
 | `cad/fit_check.md` | Clash check at 15, 25 and 40 mm and the hole to use for every rod size | same |
 | `cad/out/view_*.png` | Pictures | `uv run cad/render.py` |
 | `showcase/` | 3D web page: working, assembly, exploded and grip views. Open with `python3 -m http.server -d showcase` | meshes: `uv run cad/export_web.py` |
+| `media/` | The recordings above | from `showcase/` |
 | `firmware/` | PlatformIO project for the XIAO ESP32C6 | `cd firmware && pio run` ; tests: `./test/run.sh` |
 
 ## Design assumptions
