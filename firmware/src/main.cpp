@@ -33,10 +33,10 @@ const char* batteryName(core::Battery b) {
 uint32_t g_awakeUntil = 0, g_lastCycle = 0, g_reportAt = 0;
 bool g_cycled = false, g_forceSleep = false;
 bool g_hubLive = false;  // the hub answered in this wake-up: a running move asks it for "stop"
-uint16_t g_vbat = 0, g_panel = 0;
-float g_temp = 0, g_cell = NAN;  // chip; cell (NAN = not measurable now)
+uint16_t g_supply = 0, g_panel = 0;  // the cell's own voltage is in rtc.cellMv
+float g_temp = 0;                    // chip
 bool g_buttonArmed = true;       // false from a press until the button has been up again
-bool g_charging = false;
+bool g_sun = false;              // the panel carries the robot
 const char* g_wake = "power-on";
 
 core::Battery battery() { return (core::Battery)rtc.battery; }
@@ -61,16 +61,14 @@ int percentNow() { return cfg.travel > 0 ? core::percentForCounts(motor::counts(
 
 // ---------------------------------------------------------------- hub
 int statusJson(char* out, size_t max, const char* state) {
-  char cell[12] = "null";
-  if (!isnan(g_cell)) snprintf(cell, sizeof cell, "%.1f", g_cell);
   return snprintf(out, max,
-                  "{\"fw\":\"%s\",\"state\":\"%s\",\"pos\":%d,\"cal\":%d,\"travel_mm\":%d,\"mv\":%u,\"panel_mv\":%u,"
-                  "\"temp_c\":%.1f,\"cell_c\":%s,\"charging\":%d,\"charge_blocked\":%d,\"battery\":\"%s\","
+                  "{\"fw\":\"%s\",\"state\":\"%s\",\"pos\":%d,\"cal\":%d,\"travel_mm\":%d,\"mv\":%u,\"supply_mv\":%u,"
+                  "\"panel_mv\":%u,\"sun\":%d,\"temp_c\":%.1f,\"battery\":\"%s\","
                   "\"last\":{\"by\":\"%s\",\"result\":\"%s\",\"at\":%lu},\"cmd\":%lu,"
                   "\"button\":{\"n\":%lu,\"pos\":%u,\"at\":%lu},\"poll_s\":%u,\"sched_v\":%u,\"rssi\":%d,"
                   "\"wake\":\"%s\",\"fails\":%u,\"brownouts\":%u}",
                   FW_VERSION, state, percentNow(), cfg.travel > 0 ? 1 : 0, (int)lroundf(core::countsToMm(cfg.travel)),
-                  (unsigned)g_vbat, (unsigned)g_panel, g_temp, cell, g_charging ? 1 : 0, rtc.chargeBlocked ? 1 : 0,
+                  (unsigned)rtc.cellMv, (unsigned)g_supply, (unsigned)g_panel, g_sun ? 1 : 0, g_temp,
                   batteryName(battery()), sourceName(rtc.lastSource), motor::name((R)rtc.lastResult),
                   (unsigned long)rtc.lastMoveAt, (unsigned long)rtc.lastCommandId, (unsigned long)rtc.buttonEvents,
                   (unsigned)rtc.lastButtonPercent, (unsigned long)rtc.lastButtonAt, (unsigned)cfg.pollS,
@@ -104,6 +102,15 @@ void applySettings(const core::Reply& rep) {
     store::saveSchedule();
     LOG("HUB schedule v%u: %u entries\n", (unsigned)cfg.schedVersion, (unsigned)cfg.schedCount);
   }
+}
+
+// ---------------------------------------------------------------- battery
+// Reads the cell if the last reading is older than `maxAge` seconds (in the dark: always).
+void readCell(uint32_t maxAge) {
+  if (!core::cellReadDue(power::panelMv() >= tune::PANEL_FEEDS_MV, rtc.cellAt, now(), maxAge)) return;
+  rtc.cellMv = power::cellMv();
+  rtc.cellAt = now();
+  rtc.battery = (uint8_t)core::batteryState(battery(), rtc.cellMv);
 }
 
 // ---------------------------------------------------------------- moves
@@ -163,7 +170,7 @@ void finishMove(R r, Source by, int towardsOpen) {
 }
 
 R refuseLowBattery(Source by) {
-  LOG("battery critical (%u mV): no move\n", (unsigned)g_vbat);
+  LOG("battery critical (%u mV): no move\n", (unsigned)rtc.cellMv);
   rtc.lastResult = (uint8_t)R::LowVoltage;
   rtc.lastSource = (uint8_t)by;
   rtc.lastMoveAt = now();
@@ -179,6 +186,7 @@ void backUp(int direction) {
 // Goes to `percent` open (100 = open, 0 = closed).
 R moveTo(int percent, Source by) {
   motor::clearStop();
+  readCell(tune::CELL_FRESH_S);
   if (battery() == core::Battery::Critical) return refuseLowBattery(by);
   int32_t from = motor::counts();
   R r;
@@ -233,6 +241,7 @@ R moveTo(int percent, Source by) {
 // Finds both ends: first the open end, then the closed end. Where the curtain should stop short of the rod's end
 // (two curtains meeting in the middle), press the button at that point during the second run.
 bool calibrate(Source by) {
+  readCell(tune::CELL_FRESH_S);
   if (battery() == core::Battery::Critical) {
     refuseLowBattery(by);
     return false;
@@ -281,15 +290,11 @@ void runCommand(const core::Reply& rep) {
 
 // ---------------------------------------------------------------- one wake-up's work
 void measure() {
-  g_vbat = power::vbatMv();
   g_panel = power::panelMv();
+  g_supply = power::supplyMv();
   g_temp = power::chipC();
-  g_cell = power::cellC();
-  g_charging = power::charging();
-  rtc.battery = (uint8_t)core::batteryState(battery(), g_vbat);
-  // The cell's own sensor works only while the panel powers the charger, which is also the only time it can charge.
-  rtc.chargeBlocked = core::chargeBlocked(rtc.chargeBlocked, isnan(g_cell) ? g_temp : g_cell);
-  power::blockCharge(rtc.chargeBlocked);  // too hot or too cold for the cell: charging off
+  readCell(tune::CELL_READ_S);
+  g_sun = core::onSun(g_supply, rtc.cellMv);
 }
 
 void lightTrigger() {
@@ -413,8 +418,7 @@ void sleepNow() {
     if (s && (uint32_t)s < wakeAt) wakeAt = (uint32_t)s;
   }
   uint32_t secs = wakeAt - t + 1;  // one second late rather than early: the slot's work is then due
-  // Critical: save energy, but in daylight keep the 5 min rhythm, because that is when the cell charges and may get too hot.
-  if (battery() == core::Battery::Critical) secs = g_panel >= core::LIGHT_OFF_MV ? tune::HOUSEKEEP_S : tune::LOW_POLL_S;
+  if (battery() == core::Battery::Critical) secs = tune::LOW_POLL_S;  // save energy
   LOG("SLEEP %lu s\n", (unsigned long)secs);
   if (console::plugged()) Serial.flush();
   led(false);
@@ -446,9 +450,9 @@ void printStatus() {
                 core::countsToMm(motor::counts()));
   Serial.printf("travel    %.0f mm%s  invert %d  encflip %d\n", core::countsToMm(cfg.travel),
                 cfg.travel > 0 ? "" : " (not calibrated)", cfg.invert, cfg.encFlip);
-  Serial.printf("battery   %u mV (%s)  panel %u mV  %s  chip %.1f degC  cell %.1f degC  charging %s\n", (unsigned)g_vbat,
-                batteryName(battery()), (unsigned)g_panel, rtc.light.day ? "day" : "night", g_temp, g_cell,
-                rtc.chargeBlocked ? "blocked (temperature)" : g_charging ? "yes" : "no");
+  Serial.printf("battery   %u mV (%s)  supply %u mV (%s)  panel %u mV  %s  chip %.1f degC\n", (unsigned)rtc.cellMv,
+                batteryName(battery()), (unsigned)g_supply, g_sun ? "sun" : "cell", (unsigned)g_panel,
+                rtc.light.day ? "day" : "night", g_temp);
   Serial.printf("last move %s by %s  brownouts %u\n", motor::name((R)rtc.lastResult), sourceName(rtc.lastSource),
                 (unsigned)rtc.brownouts);
   Serial.printf("clock     %s  tz %s\n", when, cfg.tz.c_str());
@@ -587,12 +591,12 @@ void command(int argc, char** argv) {
     store::saveGeneral();
     Serial.printf("dawn %d  dusk %d\n", cfg.dawnPercent, cfg.duskPercent);
   } else if (!strcmp(c, "vbat") && argc > 1) {
-    uint32_t real = (uint32_t)atoi(argv[1]), raw = (uint32_t)power::vbatMv() * 1000 / cfg.vbatCal;
+    uint32_t real = (uint32_t)atoi(argv[1]), raw = (uint32_t)power::cellMv() * 1000 / cfg.vbatCal;
     if (real >= 2500 && real <= 4500 && raw > 1000) {
       cfg.vbatCal = (uint16_t)constrain(real * 1000 / raw, 800UL, 1250UL);
       store::saveGeneral();
     }
-    Serial.printf("battery reading x %u / 1000 -> %u mV\n", (unsigned)cfg.vbatCal, (unsigned)power::vbatMv());
+    Serial.printf("battery reading x %u / 1000 -> %u mV\n", (unsigned)cfg.vbatCal, (unsigned)power::cellMv());
   } else if (!strcmp(c, "time")) {
     printStatus();
   } else if (!strcmp(c, "sync")) {

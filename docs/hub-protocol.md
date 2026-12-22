@@ -18,8 +18,8 @@ What the firmware speaks. The hub side does not exist yet: this is the contract 
 ## Request: status (JSON)
 
 ```json
-{"fw":"curtain-0.1.1","state":"idle","pos":100,"cal":1,"travel_mm":1042,"mv":3987,"panel_mv":5210,
- "temp_c":24.5,"cell_c":22.1,"charging":1,"charge_blocked":0,"battery":"ok",
+{"fw":"curtain-0.2.0","state":"idle","pos":100,"cal":1,"travel_mm":1042,"mv":3987,"supply_mv":4620,"panel_mv":5210,
+ "sun":1,"temp_c":24.5,"battery":"ok",
  "last":{"by":"schedule","result":"reached","at":1797768000},"cmd":41,
  "button":{"n":3,"pos":0,"at":1797760000},"poll_s":300,"sched_v":7,"rssi":-61,
  "wake":"timer","fails":0,"brownouts":0}
@@ -27,7 +27,9 @@ What the firmware speaks. The hub side does not exist yet: this is the contract 
 
 - `state`: `idle` or `moving`. `pos`: percent open (100 = open, 0 = closed), -1 = not calibrated.
 - `battery`: `ok`, `low`, `critical`. `last.result`: `reached`, `stopped`, `blocked`, `stalled`, `wrong way`, `timed out`, `low voltage`, `none`.
-- `temp_c`: the chip. `cell_c`: the battery cell, `null` while the panel gives no power.
+- `mv`: the battery cell, up to one hour old in the light. `supply_mv`: what the robot runs on now, from the panel or from the cell.
+- `sun`: 1 = the panel carries the robot. Whether the cell is charging is not reported: the charger sits in the battery box and has no data wire.
+- `temp_c`: the chip.
 - `cmd`: id of the last hub command the robot took. The hub stops sending a command once it sees its id here.
 - `button`: `n` goes up with every button action (kept in flash); `pos` is where that press sent the curtain.
   **Pair sync:** when `n` goes **up**, the hub queues `goto pos` for the other robot of the pair. If `n` goes down (settings erased), only store the new value.

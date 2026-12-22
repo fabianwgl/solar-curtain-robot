@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Solar curtain robot</title>
-<meta name="claude:search" content="Interactive 3D showcase of a do-it-yourself solar robot that hangs on a curtain rod and pushes the curtain open and closed. The battery hangs in its own box on the room side, in the shade. Open and close the curtains, play the assembly step by step, pull the parts apart, and change the rod size in a cutaway of the drive. Sky blue page with white and orange CAD parts. Also: 3D model viewer, exploded view, assembly animation, product explainer.">
+<meta name="claude:search" content="Interactive 3D showcase of a do-it-yourself solar robot that hangs on a curtain rod and pushes the curtain open and closed. The battery and its charger hang in a box on the room side, in the shade, on a USB-C cable that unplugs at both ends. Open and close the curtains, play the assembly step by step, pull the parts apart, and change the rod size in a cutaway of the drive. Sky blue page with white and orange CAD parts. Also: 3D model viewer, exploded view, assembly animation, product explainer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap">
 <style>
@@ -89,7 +89,7 @@ footer{background:var(--sky);padding:22px max(5vw,16px);font-size:14px}
 <section class="hero" id="top">
   <div class="head">
     <h1>Solar curtain robot</h1>
-    <p>It hangs on the curtain rod, rolls along it and pushes the rings. Its battery hangs in the shade, on the room side. The printed parts are the real CAD files. Nothing is built yet: the motion and the curtain are simulated.</p>
+    <p>It hangs on the curtain rod, rolls along it and pushes the rings. Its battery hangs in the shade, on the room side, on a USB-C cable. The printed parts are the real CAD files. Nothing is built yet: the motion and the curtain are simulated.</p>
   </div>
   <div id="stage">
     <canvas id="view" aria-label="3D view of the curtain robot. Drag to turn it."></canvas>
@@ -129,20 +129,21 @@ footer{background:var(--sky);padding:22px max(5vw,16px);font-size:14px}
 </section>
 
 <section class="band"><div class="wrap">
-  <h2>One metre of curtain takes about 20 seconds</h2>
-  <p style="margin-top:14px">Calculated for 1 kg on the rings with the battery at 3.7 V: a curtain of up to 0.88 kg plus the battery box and its cable. Nothing has been measured on a real robot yet.</p>
+  <h2>One metre of curtain takes about 23 seconds</h2>
+  <p style="margin-top:14px">Calculated for 1 kg on the rings with the battery at 3.7 V: a curtain of up to 0.86 kg plus the battery box and its cable. Nothing has been measured on a real robot yet.</p>
   <div class="figs">
     <div><div class="num">10.3<small>N</small></div><p>Push it is designed for. The worst case with 1 kg on the rings is 6.9 N (estimate).</p></div>
     <div><div class="num">0.3<small>s</small></div><p>Time to stop the motor when something blocks the curtain. It feels this through the motor's encoder (estimate).</p></div>
-    <div><div class="num">24<small>µA</small></div><p>Asleep, added up from datasheets. It wakes for the schedule, the button and a short radio contact.</p></div>
-    <div><div class="num">96<small>days</small></div><p>Without any sun on a 2200 mAh cell, with two moves a day and a radio contact every 5 minutes (estimate).</p></div>
+    <div><div class="num">63<small>µA</small></div><p>Asleep, added up from datasheets. It wakes for the schedule, the button and a short radio contact.</p></div>
+    <div><div class="num">89<small>days</small></div><p>Without any sun on a 2200 mAh cell, with two moves a day and a radio contact every 5 minutes (estimate).</p></div>
   </div>
 </div></section>
 
 <section class="band sun"><div class="wrap two">
   <div><h2>The sun covers it, except on a north window</h2>
-  <p>Charge per day in the worst month, behind glass, from a <span class="nb">110 × 60 mm</span> panel. The robot uses about 18 mAh a day (dashed line). All values are estimates from public solar data.</p>
-  <p>The robot sits in the sun, the battery does not: it hangs on the room side of the curtain, at about 34&nbsp;°C on a sunny day with 27&nbsp;°C in the room (estimate). Charging stops at 45&nbsp;°C and at 0&nbsp;°C.</p></div>
+  <p>Charge per day in the worst month, behind glass, from a <span class="nb">110 × 60 mm</span> panel. The robot uses about 20 mAh a day (dashed line). All values are estimates from public solar data.</p>
+  <p>The robot sits in the sun, the battery does not: it hangs on the room side of the curtain, at about 36&nbsp;°C on a sunny day with 27&nbsp;°C in the room (estimate). The charger stops by itself at about 45&nbsp;°C and at about −4&nbsp;°C (calculated).</p>
+  <p>In a dark week a phone charger can fill the box: plug it into the box instead of the robot. A charger with a wide USB-A socket and an A-to-C cable always works. One with a USB-C socket may refuse, because it finds the battery's voltage on the cable.</p></div>
   <div class="bars" id="bars"></div>
 </div></section>
 
@@ -158,11 +159,11 @@ footer{background:var(--sky);padding:22px max(5vw,16px);font-size:14px}
       <li>Rod diameter: 15 to 40 mm fits.</li>
       <li>Fabric between the first two rings: about 270 mm, because it has to go around the robot. With less, the robot sits in front of ring 1 and is tied to it. The curtain edge then stays about 180 mm behind.</li>
       <li>Rod height above the glass: the panel must look through glass. It can be mounted up to 20 mm lower.</li>
-      <li>Rod height above the floor: the battery cable may be that height minus 1.8&nbsp;m, and never more than 1&nbsp;m. The box must end at least 1.6&nbsp;m above the floor, because <a href="https://www.ccpc.ie/consumers/product-safety/child-safety/window-blinds/">hanging cords are dangerous for small children</a>. Clip the cable to the curtain over its whole length, without a loop.</li></ul></div>
+      <li>Rod height above the floor: from 2.25&nbsp;m on a 0.5&nbsp;m cable fits, from 2.75&nbsp;m on a 1&nbsp;m cable, and never a longer one. The box must end at least 1.6&nbsp;m above the floor, because <a href="https://www.ccpc.ie/consumers/product-safety/child-safety/window-blinds/">hanging cords are dangerous for small children</a>. Clip the cable to the curtain over its whole length, without a loop.</li></ul></div>
     <div><h3>Checked so far, and what is not</h3><ul>
       <li>In the CAD model the parts clear each other at 15, 25 and 40 mm rods, with one exception that is not fixed yet: the cover touches a screw post next to the button.</li>
       <li>The firmware compiles and its logic tests pass on a computer.</li>
-      <li>Not tried: printing, wiring, real sleep current, real grip on a rod, springs of the right stiffness, the battery box on a real curtain.</li></ul></div>
+      <li>Not tried: printing, wiring, real sleep current, real grip on a rod, springs of the right stiffness, the battery box on a real curtain, charging over the USB-C cable.</li></ul></div>
   </div>
 </div></section>
 <footer><div class="wrap">Printed parts: CAD meshes. Motor, boards, battery, screws and springs: simplified drawings at maker sizes. Wires inside the robot are not shown.</div></footer>

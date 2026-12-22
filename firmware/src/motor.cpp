@@ -72,14 +72,13 @@ void holdLow(uint8_t p, bool hold) {
 
 Result runMove(const Move& m) {
   if (g_stop) return Result::Stopped;
+  power::panel(false);               // from the cell alone: the supply then does not jump between 5 V and the cell with every load
   digitalWrite(pin::DRV_VCC, HIGH);  // the driver's logic supply: it wakes with it
-  vTaskDelay(pdMS_TO_TICKS(5));
+  vTaskDelay(pdMS_TO_TICKS(power::SETTLE_MS));
   int32_t from = counts();
   int dir = m.target >= from ? 1 : -1;
   digitalWrite(pin::MOT_PHASE, (dir > 0) != g_invert ? HIGH : LOW);
-  // The driver runs from the charger's output: the cell voltage as soon as the motor draws more than the panel gives,
-  // up to 4.5 V on a light load in full sun. Then the motor runs up to about 20 % faster than asked.
-  uint32_t full = core::dutyPermille(power::vbatMv(), m.motorMv);
+  uint32_t full = core::dutyPermille(power::supplyMv(), m.motorMv);
   core::GuardConfig limits;
   limits.floorSpeed = core::mmToCounts(tune::NO_LOAD_MM_S_PER_V * m.motorMv / 1000.0f * tune::FLOOR_PERCENT / 100.0f);
   core::MoveGuard guard;
@@ -116,8 +115,8 @@ Result runMove(const Move& m) {
       res = Result::WrongWay;
     } else if (elapsed > m.timeoutMs) {
       res = Result::TimedOut;
-    } else if (++tick % 10 == 0) {  // battery under load, every 100 ms
-      lowReads = power::vbatMv() < tune::VBAT_ABORT_MV ? lowReads + 1 : 0;
+    } else if (++tick % 10 == 0) {  // supply under load, every 100 ms
+      lowReads = power::supplyMv() < tune::SUPPLY_ABORT_MV ? lowReads + 1 : 0;
       if (lowReads >= 3) res = Result::LowVoltage;
     }
   }
@@ -132,6 +131,7 @@ Result runMove(const Move& m) {
     }
   }
   digitalWrite(pin::DRV_VCC, LOW);
+  power::panel(true);
   g_speed = 0;
   return res;
 }

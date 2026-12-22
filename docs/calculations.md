@@ -6,7 +6,7 @@ A later review found some of these numbers too optimistic: see "Known issues" in
 
 ## 1. Push force
 
-- Load on the rings 1.0 kg = 9.8 N on the rod: a light curtain of up to 0.88 kg plus the battery box with its cable, 0.12 kg [EST].
+- Load on the rings 1.0 kg = 9.8 N on the rod: a light curtain of up to 0.86 kg plus the battery box with its cable, 0.14 kg [EST].
 - Ring friction coefficient 0.2-0.6 [EST] gives 2.0-5.9 N to slide the rings.
 - Robot's own rolling drag 1.0 N [EST]. Worst case to move: **6.9 N**.
 - Design push force with x1.5 margin: **10.3 N**.
@@ -27,20 +27,20 @@ Spring setting: **20-28 N** at the roller covers all three (two springs, preload
 
 ## 3. Motor operating point
 
-Pololu 298:1 HPCB 6 V, fed from the cell (no boost). Linear motor model scaled from the 6 V datasheet numbers [EST].
+Pololu 298:1 HPCB 6 V, fed from the cell through the USB-C cable (no boost), at most 3.6 V on the motor. Linear motor model scaled from the 6 V datasheet numbers [EST].
 
-| Cell voltage | Load | Torque | % of stall | Speed | Current | Time for 1 m |
-|---|---|---|---|---|---|---|
-| 3.3 V | worst case 6.9 N | 0.80 kg cm | 43 % | 41 mm/s | 0.40 A | 24 s |
-| 3.3 V | design 10.3 N | 1.20 kg cm | 64 % | 26 mm/s | 0.56 A | 39 s |
-| 3.7 V | worst case 6.9 N | 0.80 kg cm | 38 % | 50 mm/s | 0.41 A | 20 s |
-| 3.7 V | design 10.3 N | 1.20 kg cm | 57 % | 35 mm/s | 0.57 A | 29 s |
-| 4.2 V | worst case 6.9 N | 0.80 kg cm | 34 % | 61 mm/s | 0.42 A | 16 s |
-| 4.2 V | design 10.3 N | 1.20 kg cm | 50 % | 46 mm/s | 0.58 A | 22 s |
+| Cell voltage | Load | Supply at the robot | Torque | % of stall | Speed | Current | Time for 1 m |
+|---|---|---|---|---|---|---|---|
+| 3.55 V | worst case 6.9 N | 3.29 V | 0.80 kg cm | 43 % | 41 mm/s | 0.40 A | 24 s |
+| 3.55 V | design 10.3 N | 3.20 V | 1.20 kg cm | 66 % | 24 mm/s | 0.55 A | 42 s |
+| 3.7 V | worst case 6.9 N | 3.44 V | 0.80 kg cm | 41 % | 44 mm/s | 0.40 A | 23 s |
+| 3.7 V | design 10.3 N | 3.35 V | 1.20 kg cm | 63 % | 27 mm/s | 0.56 A | 37 s |
+| 4.2 V | worst case 6.9 N | 3.94 V | 0.80 kg cm | 39 % | 48 mm/s | 0.41 A | 21 s |
+| 4.2 V | design 10.3 N | 3.85 V | 1.20 kg cm | 59 % | 32 mm/s | 0.56 A | 31 s |
 
-- Gearbox torque limit 2.0 kg cm [DS] = 17 N at the rod. Stall torque at 4.2 V is 2.4 kg cm [EST], above that limit: firmware must stop a stall fast (it does, in 0.3 s).
-- Stall current at 4.2 V: 1.05 A [EST]. Driver DRV8838 carrier: 1.7 A continuous [DS]. Charger battery path: 3.13 A limit [DS].
-- Pololu advises 25 % of stall or less for continuous use [DS]. Here the load is higher but runs about 40 s per day.
+- Gearbox torque limit 2.0 kg cm [DS] = 17 N at the rod. Stall torque at 3.6 V is 2.0 kg cm [EST], just above that limit: the firmware stops a stall in 0.3 s.
+- Stall current at 3.6 V: 0.90 A [EST]. One-way switch MAX40200: 1.0 A continuous [DS]. Driver DRV8838 carrier: 1.7 A continuous [DS]. Charger battery path: 3.13 A limit [DS].
+- Pololu advises 25 % of stall or less for continuous use [DS]. Here the load is higher but runs under a minute per day.
 
 ## 4. Daily energy budget
 
@@ -49,19 +49,22 @@ Sleep current:
 - XIAO ESP32C6 deep sleep (3.8 V on BAT pads) [DS]: 15.00 uA
 - bq25185 battery quiescent IQ_BAT typ [DS]: 4.00 uA
 - cell protection circuit (PCM) [EST]: 4.00 uA
-- battery divider 2 x 2.2 Mohm at 3.7 V: 0.84 uA
+- bq25185 input: the box feeds its own USB-C socket, which is also the charger's input [DS]: 30.00 uA
+- MAX40200 in the box, passing current [DS]: 7.00 uA
+- MAX40200 in the robot, blocking (1.2 + 0.55) [DS]: 1.75 uA
+- voltage divider 2 x 2.2 Mohm at 3.7 V: 0.84 uA
 - DRV8838 sleep (logic supply off) [DS]: 0.03 uA
-- **Total 23.9 uA = 0.57 mAh/day**
+- **Total 62.6 uA = 1.50 mAh/day**
 - Warning: the charger board's green PWR LED sits on the load rail (schematic) and would add 1.6 mA = **38 mAh/day** [EST]. Remove that LED.
 
-One hub poll: 2 s x 80 mA = 0.044 mAh [EST]. One move: 2.4 mAh (20 s, worst-case load, 3.7 V).
+One hub poll: 2 s x 80 mA = 0.044 mAh [EST]. One move: 2.7 mAh (23 s, worst-case load, 3.7 V).
 
 | Hub poll interval | Polls | Sleep | Motor (2 moves) | Total per day | Days on 2200 mAh, no sun | Days on 3350 mAh, no sun |
 |---|---|---|---|---|---|---|
-| 1 min | 64.0 mAh | 0.57 mAh | 4.9 mAh | **69.5 mAh** | 25 | 39 |
-| 2 min | 32.0 mAh | 0.57 mAh | 4.9 mAh | **37.5 mAh** | 47 | 72 |
-| 5 min | 12.8 mAh | 0.57 mAh | 4.9 mAh | **18.3 mAh** | 96 | 147 |
-| 15 min | 4.3 mAh | 0.57 mAh | 4.9 mAh | **9.7 mAh** | 181 | 276 |
+| 1 min | 64.0 mAh | 1.50 mAh | 5.4 mAh | **70.9 mAh** | 25 | 38 |
+| 2 min | 32.0 mAh | 1.50 mAh | 5.4 mAh | **38.9 mAh** | 45 | 69 |
+| 5 min | 12.8 mAh | 1.50 mAh | 5.4 mAh | **19.7 mAh** | 89 | 136 |
+| 15 min | 4.3 mAh | 1.50 mAh | 5.4 mAh | **11.2 mAh** | 157 | 239 |
 
 Usable capacity taken as 80 % [EST]. With the PWR LED left on, add 38 mAh/day to every row.
 
@@ -71,43 +74,55 @@ Panel 6 V 1 W, 167 mA at full sun [DS]. Linear charger, so charge per day = pane
 Derate 0.3 [EST] for glass, frosting, angle and shading. Charger's own draw while lit: 0.75 mA x 8 h.
 Sun hours: PVGIS-SARAH2, vertical plane, one example site, rounded [DS]. Use the values for your own site.
 
-Need at 5 min polling: 18.3 mAh/day.
+Need at 5 min polling: 19.7 mAh/day.
 
 | Window faces | Worst month | Sun on glass | Charge per day | Margin vs need | Best month charge |
 |---|---|---|---|---|---|
-| South | Jun | 2.6 kWh/m2/day | 124 mAh | x6.8 | 209 mAh (Sep) |
-| East | Jan | 1.4 kWh/m2/day | 64 mAh | x3.5 | 184 mAh (Jul) |
-| West | Dec | 1.4 kWh/m2/day | 64 mAh | x3.5 | 209 mAh (Jul) |
-| North | Dec | 0.4 kWh/m2/day | 14 mAh | x0.8 | 84 mAh (Jun) |
+| South | Jun | 2.6 kWh/m2/day | 124 mAh | x6.3 | 209 mAh (Sep) |
+| East | Jan | 1.4 kWh/m2/day | 64 mAh | x3.3 | 184 mAh (Jul) |
+| West | Dec | 1.4 kWh/m2/day | 64 mAh | x3.3 | 209 mAh (Jul) |
+| North | Dec | 0.4 kWh/m2/day | 14 mAh | x0.7 | 84 mAh (Jun) |
 
-North-facing or heavily shaded windows do not cover a 5 min poll in winter: poll slower, or charge by USB now and then.
+North-facing or heavily shaded windows do not cover a 5 min poll in winter: poll slower, or charge the box by USB now and then.
 
 ## 6. Charging temperature
 
 - Cell limit while charging: 0 to 45 C [DS].
-- bq25185 with its standard 10 k / B3435 NTC: bias 38 uA, trips at 0.115 V and 1.0075 V [DS]
-  = 3.03 k and 26.5 k = charging stops above **60 C** and below **2 C** (calculated).
-- Gap: hardware allows charging between 45 and 60 C. Firmware closes it: every 5 min or less it reads the same NTC on the cell and pulls the charger's /CE pin high at 45 C and above. Not tested on hardware; the chip's reading error is worth about +-2 C here [EST].
-- An NTC that makes the charger itself stop at 45 C (6.8 k / B4200 plus 220 ohm) is no longer planned: from 52 C its voltage is below 90 mV, which the charger takes for a pressed off-button [DS]. The standard NTC gets there at 68 C.
+- The charger itself stops charging, with no firmware in between. It feeds the NTC 38 uA and stops at 0.115 V and 1.0075 V [DS] = 3.03 k and 26.5 k.
+- With the 10 k / B3435 NTC it is made for, that would be 60 C: too hot for the cell. With a **6.8 k / B3977 NTC** it is **45 C** and -4 C (calculated).
+- Worst case of all tolerances together: it stops somewhere between 41 and 49 C.
+- A broken NTC wire reads as very cold: charging stops. A shorted one, or a cell above about 51 C, reads below 90 mV, which the charger takes for a pressed off-button [DS]: when the sun goes, the box switches off until the next sun or USB charger.
+- Not covered: an NTC that comes off the cell.
 
-## 7. Battery box and cable
+## 7. Battery box and USB-C cable
 
-Only the cell has the 45 C limit, so only the cell leaves the robot: it hangs in a box on the room side of the curtain, in its shade.
+The box holds the cell, the charger, the fuse and the NTC, and has one USB-C socket. The cable carries only plus and minus, so an ordinary USB-C cable fits, and whatever is plugged into the box meets a charger and never the bare cell.
 
-Loss, there and back, with 1 m of cable: two 0.5 mm2 cores 78 mohm [DS], plug 2.4 mohm [DS], fuse 29.5 mohm [DS] = **110 mohm**.
+**In the sun** the robot feeds the cable:
 
-| When | Current | Voltage lost |
-|---|---|---|
-| Moving, worst-case load | 0.41 A | 45 mV |
-| Stalled, full cell | 1.05 A | 115 mV |
-| Charging in full sun | 0.17 A | 18 mV |
+- Regulator 5.0 V [DS], one-way switch 40 mV, cable 25 mV, input diode of the charger board 0.35 V [EST]: **4.58 V** at the charger. A full cell needs 4.53 V [DS]: enough.
+- The panel must reach 5.3 V for that. With less sun the charger pulls everything down to 0.33 V above the cell [DS]: at 3.7 V in the cell the panel works at about 4.8 V.
+- Never more than 5.15 V on the cable (regulator +3 % [DS]): below the 5.5 V of USB and of the controller's converter. The bare panel would give up to about 7 V.
 
-- Lowest voltage at which the firmware still moves: 3.45 V instead of 3.35 V. A stall then pulls the charger's battery pin down to 3.25 V, as before the cable (3.25 V) [EST]. The firmware stops at 3.10 V, the charger cuts off at 3.0 V [DS].
-- The NTC has two thin wires of its own. On the battery's minus wire the charging current would make it read 1 C too cold at 45 C. Its own wires add 0.5 ohm to 4.8 kohm: nothing.
-- Fuse 3 A: carries 3 A for at least 4 h, opens within 0.3 s at 8.25 A [DS]. It protects the cable, the cell's own circuit protects the cell.
-- Weight: cell 48 g, printed box and cap 30 g, 1 m of cable 38 g, plug, fuse, screws, 8 clips 8 g = **124 g** [EST].
-- Temperature [EST]: with 27 C in the room and the sunlit curtain at 45 C the box settles at about **34 C**; with 35 C and 55 C at about 43 C. The NTC and the 45 C stop stay for days that are worse.
-- Shade: the box stands out 29 mm from the fabric. 50 mm behind the curtain's edge the sun misses it up to 60 degrees from the side.
-- Length: at most the rod's height above the floor minus 1.8 m, and never more than 1 m. The plug and the box add 154 mm below the cable, so the box ends 1.62 m or more above the floor.
-- Clip: each arm opens 0.6 mm to pass over cable and fabric. That stretches it 2.0 % (PETG V0 yields at 3.5 % [DS]). Pushing it on or pulling it off takes about 19 N [EST].
+**Without sun** the box feeds the cable:
+
+| Part of the way | Resistance |
+|---|---|
+| Cell, its protection circuit, leads [EST] | 110 mohm |
+| Fuse [DS] | 30 mohm |
+| Charger, battery to load [DS] | 115 mohm |
+| One-way switch [DS] | 170 mohm |
+| USB-C cable for 5 A, there and back, worst case allowed [DS] | 150 mohm |
+| **Together** | **574 mohm**, plus 12 mV |
+
+- Lowest cell voltage at which the firmware still moves: **3.55 V**. The robot then gets 3.29 V while moving and 3.08 V in a stall [EST]. The controller needs 3.0 V [DS], and the firmware stops a move at 3.05 V.
+- A cable for 3 A may lose 0.75 V at 3 A = 250 mohm [DS]: 80 mV more at 0.8 A. Take one marked 5 A or 100 W.
+- Why a one-way switch in the box: without it the 5 V from the robot would reach the cell past the charger. It blocks from the first microamps on: 1.2 uA at 0.1 V the wrong way [DS]. An ideal diode such as the LM66100 blocks only above about 0.5 A [DS], more than the panel gives.
+- Fuse 3 A: opens within 0.3 s at 8.25 A [DS]. It is for a short on the charger board. A short on the cable meets the charger's own 3.13 A limit [DS] first.
+- Weight: cell 48 g, printed box and cap 49 g, charger board 7 g, 1 m of cable 30 g, fuse, screws, 8 clips 8 g = **142 g** [EST].
+- Temperature [EST]: with 27 C in the room and the sunlit curtain at 45 C the box settles at about **36 C**; with 35 C and 55 C at about 45 C. That includes 0.2 W from the charger in full sun. On worse days the charger stops charging by itself (section 6).
+- Shade: the box stands out 28 mm from the fabric. 49 mm behind the curtain's edge the sun misses it up to 60 degrees from the side.
+- Holding: a USB-C plug must hold 6 N even when worn [DS]. Box and contents weigh 1.1 N. Two clips on the box carry it too.
+- Length: at most the rod's height above the floor minus 1.75 m, and never more than 1 m. The box then ends 1.65 m or more above the floor. Ready cables: 0.5 m for a rod at 2.25 m or higher, 1.0 m for a rod at 2.75 m or higher.
+- Clip: each arm opens 0.5 mm to pass over cable and fabric. That stretches it 2.2 % (PETG V0 yields at 3.5 % [DS]). Pushing it on or pulling it off takes about 19 N [EST].
 

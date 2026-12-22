@@ -5,8 +5,8 @@ panel on the window side. One robot per curtain; two robots make a pair.
 
 ![Two robots close and open a pair of curtains](media/curtains.gif)
 
-**Status: design v2, do not build it yet.** Nothing has been printed, wired or flashed. New in v2: the battery left the robot
-and hangs in its own box on the room side of the curtain, because the robot gets too hot for it in a sunny window.
+**Status: design v3, do not build it yet.** Nothing has been printed, wired or flashed. New in v3: an ordinary USB-C cable joins the robot
+and the battery box, and it unplugs at both ends. The charger moved into the box, so a phone charger can fill the box too.
 Reviews found other problems that are not fixed yet. Read "Known issues" first.
 
 ## How it works
@@ -20,7 +20,7 @@ Opening, the rear bumper pushes ring 2. The solar panel faces the window.
 ![Close-up of one robot pushing the curtain rings along the rod](media/closeup.gif)
 
 **The battery hangs in the shade.** A lithium cell must not be charged above 45 C. So only the robot and its panel sit in the
-sun; the cell hangs on the room side, on a cable of up to 1 m. Printed clips hold box and cable on the fabric, without holes.
+sun; cell and charger hang on the room side, on a USB-C cable of up to 1 m. Printed clips hold box and cable on the fabric, without holes.
 
 ![Two robots seen from the room: from each one a cable runs down the curtain to a small white battery box](media/battery.png)
 
@@ -43,40 +43,40 @@ Click the picture for full size. It shows the design as it is now; some parts wi
 
 | Where | Voltage | Current |
 |---|---|---|
-| Solar panel to charger | panel rated 6 V; about 4-5 V while charging, because the charger pulls it down (estimate) | up to 167 mA in full sun |
+| Solar panel to regulator | panel rated 6 V; about 4.8 V while charging, because the charger pulls it down (estimate) | up to 167 mA in full sun |
+| USB-C cable in the sun, robot to box | 4.0-5.0 V, never above 5.15 V | up to 167 mA |
+| USB-C cable without sun, box to robot | the cell's voltage, 3.0-4.2 V | same as the robot |
 | Battery cell | 3.0 V empty, 4.2 V full | charged with what the panel gives, the board's limit is 500 mA |
-| Battery cable, 1 m, with plug and 3 A fuse | loses 0.05 V while moving, up to 0.12 V when the motor is stalled | same as the motor |
-| Charger to controller and motor driver | up to 4.5 V in sun, otherwise the cell's voltage | the charger cuts the battery off at about 3.1 A |
-| Controller, encoder and all signals | 3.3 V | whole robot asleep: 24 uA (datasheet values added up). Radio on: about 80 mA on average (estimate), peaks up to 354 mA |
-| Motor | up to 3.6 V on average, switched at 20 kHz straight from the battery rail | about 0.4 A moving, about 1 A stalled (estimates). Driver limit 1.7 A |
-| Temperature sensor on the cell | 0.38 V at 25 C, 0.18 V at 45 C | 38 uA from the charger |
-| Battery measurement | half the cell voltage, 1.5-2.1 V | below 1 uA |
-| Panel measurement | panel voltage / 3.2, so 1.9 V at 6 V and about 1.2-1.6 V while charging | about 2 uA |
+| From the cell to the robot, everything together | loses about 0.25 V while moving, up to 0.5 V when the motor is stalled | the charger cuts the battery off at about 3.1 A |
+| Controller, encoder and all signals | 3.3 V | robot and box asleep: 63 uA (datasheet values added up). Radio on: about 80 mA on average (estimate), peaks up to 354 mA |
+| Motor | up to 3.6 V on average, switched at 20 kHz straight from the supply | about 0.4 A moving, about 0.9 A stalled (estimates). Driver limit 1.7 A |
+| Temperature sensor on the cell | 0.26 V at 25 C, 0.115 V at 45 C, where the charger stops | 38 uA from the charger |
+| Battery measurement | half the supply voltage, 1.5-2.5 V. For the cell's own voltage the robot turns the panel off for a moment | about 1 uA |
+| Panel measurement | panel voltage / 3.2, so 1.9 V at 6 V and about 1.5 V while charging | about 2 uA |
 
 Use a 6 V panel only. Above about 11.5 V the panel measurement goes over the 3.6 V limit of the controller's pin.
 
 At 3.6 V a blocked motor gives about 2.0 kg cm (calculated), which is the most [Pololu](https://www.pololu.com/product/5199) recommends for this gearbox.
 
-The firmware stops a move when the battery rail sags below 3.1 V, and refuses to move below 3.45 V.
+The firmware stops a move when the supply sags below 3.05 V, and refuses to move when the cell is below 3.55 V.
 
 ## Known issues
 
-Found in a design review, not fixed in these files yet:
+From design reviews and from the work on v3. Points 4, 5 and 7 to 9 are not fixed in these files yet:
 
-1. **Battery heat, smaller since v2.** On the room side of the curtain the cell should stay at about 34 C on a sunny day with 27 C in the
-   room, and at about 43 C in a heat wave (estimates, nothing measured). Between 45 C (the cell's charging limit) and about 60 C still only
-   the firmware stops charging. A firmware that hangs on a very hot day, or an NTC that comes off the cell, is not covered. Planned: a watchdog.
-   A shorted NTC wire does the opposite: charging stops, and the robot switches off at dark until the next sun.
-2. **Charging stops after 6 hours of light.** The [bq25185](https://www.ti.com/product/BQ25185) has a 6 h safety timer and the firmware never resets it.
-   Planned: pulse /CE during the day.
-3. **A second LED on the charger board** (orange, CHG) is lit while charging and takes about 15-20 mAh a day (calculated).
-   Planned: remove it together with the green one.
+1. **Battery heat, mostly settled in v3.** The box should stay at about 36 C on a sunny day with 27 C in the room, and at about 45 C in a heat wave
+   (estimates, nothing measured). The charger now stops by itself at about 45 C, also when the firmware hangs; with all tolerances somewhere
+   between 41 and 49 C. Not covered: an NTC that comes off the cell. Above about 51 C, or with a shorted NTC wire, the box switches off when the sun goes, until the next sun.
+2. **The charger's 6 h timer, not tested.** The [bq25185](https://www.ti.com/product/BQ25185) stops charging after 6 hours of light. The firmware now turns the panel off
+   for a moment once an hour to read the cell, which should restart that timer.
+3. **USB-C chargers may refuse the box.** They start only when they find no voltage on the cable, and the box puts the cell's voltage there.
+   A charger with a USB-A socket and an A-to-C cable always works. Harmless in every case.
 4. **The roller can slip without being noticed.** With less friction than assumed it slips before the push is high enough to count as
    "blocked", so the robot loses its position. Planned: stronger springs and a better speed check.
-5. **Numbers are too optimistic.** Closer estimates: about 25 mAh a day at 5 min contacts (not 18), about 70 days without sun (not 96),
-   about 24 s per metre (not 20). At the 10.3 N design push the speed is at the "blocked" limit, so the x1.5 margin is not usable.
-   A deep window recess can shade the panel, and a north window may give close to nothing. `docs/calculations.md` and the 3D page still show the old numbers.
-6. **Empty battery.** Below 3.0 V the charger disconnects the cell from its load output, so USB on the XIAO probably cannot revive it. It needs sun or the charger's own USB-C.
+5. **Some numbers are still optimistic.** The review expected more energy per radio contact than `docs/calculations.md` does.
+   At the 10.3 N design push the speed is at the "blocked" limit, so the x1.5 margin is not usable.
+   A deep window recess can shade the panel, and a north window may give close to nothing.
+6. **Empty battery.** Below 3.0 V the charger disconnects the cell. It needs sun, or a phone charger on the box. USB on the XIAO is only for flashing.
 7. **The cover bends** about 1.1-1.5 mm under the springs (calculated). It needs two more screws next to them.
 8. **Springs:** the stiffness depends on the free length. For 20-28 N: 2.4-3.6 N/mm at 25 mm, 1.7-2.2 N/mm at 30 mm.
 9. **The cover touches a screw post** next to the button: 4 mm3 of overlap at every rod size. The fit check does not test that pair,
@@ -86,12 +86,12 @@ Found in a design review, not fixed in these files yet:
 
 | Path | What | Rebuild with |
 |---|---|---|
-| `docs/calculations.md` | Push force, motor point, daily energy, solar yield, charge temperature, battery box and cable | `python3 calc/budget.py > docs/calculations.md` |
+| `docs/calculations.md` | Push force, motor point, daily energy, solar yield, charge temperature, voltages on the USB-C cable, battery box | `python3 calc/budget.py > docs/calculations.md` |
 | `docs/parts.md` | Parts list with links, prices, board changes | by hand |
 | `docs/hub-protocol.md` | What the robot says to the hub (the hub side is not written yet) | by hand |
 | `electronics/schematic.png` / `.svg` | Wiring drawing | `uv run electronics/schematic.py` |
 | `electronics/wiring.md` | Pin table and net list (same source as the drawing) | same |
-| `cad/curtain_robot.py` | The parametric 3D model (CadQuery) | `uv run cad/curtain_robot.py [--rod 28] [--panel-drop 20] [--cable 5.6] [--fabric 0.8]` |
+| `cad/curtain_robot.py` | The parametric 3D model (CadQuery) | `uv run cad/curtain_robot.py [--rod 28] [--panel-drop 20] [--cable 4.5] [--fabric 0.8]` |
 | `cad/out/*.stl`, `*.step` | Printable parts, plus one assembly per rod size and one of the battery box | same |
 | `cad/fit_check.md` | Clash check at 15, 25 and 40 mm and of the battery box, and the hole to use for every rod size | same |
 | `cad/out/view_*.png` | Pictures | `uv run cad/render.py` |
@@ -102,8 +102,8 @@ Found in a design review, not fixed in these files yet:
 ## Design assumptions
 
 - Round rods, 15-40 mm. One robot per curtain, the same unit left or right, alone or as a pair.
-- More than 50 mm free above the rod. A light curtain: up to 1 kg on the rings, and the battery box with its cable is about 0.12 kg of that.
-- A rod at least 2.1 m above the floor, so that the battery box can hang out of reach of small children.
+- More than 50 mm free above the rod. A light curtain: up to 1 kg on the rings, and the battery box with its cable is about 0.14 kg of that.
+- A rod at least 2.25 m above the floor, so that the battery box can hang out of reach of small children.
 - A 3D printer with a bed of 200 mm or more.
 - Control by button, by its own schedule, or through a home hub over Wi-Fi. The hub side does not exist yet.
 
@@ -114,24 +114,25 @@ Found in a design review, not fixed in these files yet:
   over the rod and carry the weight. Each yoke leg is pinned with one M3 screw through one hole of a row
   (5 mm steps): that sets the rod size. Yoke S covers 15-22 mm, yoke L 23-40 mm (`cad/fit_check.md` has the table).
 - **Electronics:** Seeed XIAO ESP32C6, Pololu 298:1 6 V gearmotor with encoder, Pololu DRV8838 driver,
-  Adafruit bq25185 solar charger, one protected 18650 cell, 6 V 1 W panel, a 10 k NTC on the cell, one button.
-  The motor runs straight from the cell: no boost converter.
-- **Battery box:** cell, NTC and a 3 A fuse in a printed box on the room side of the curtain. One cable with four cores and a plug
-  that comes apart. The box has a rail on its back that is as thick as the cable, so the same clips hold both on the fabric.
+  Adafruit bq25185 solar charger, one protected 18650 cell, 6 V 1 W panel with a 5 V regulator, a 6.8 k NTC on the cell, one button.
+  The motor runs straight from the supply: no boost converter.
+- **Battery box:** cell, charger, NTC and a 3 A fuse in a printed box on the room side of the curtain, with one USB-C socket. In the sun the robot feeds the cable
+  with 5 V, otherwise the box feeds it with the cell's voltage. Two one-way switches keep the two sources apart, so nothing but the charger ever
+  puts current into the cell. The box has a rail on its back that is as thick as the cable, so the same clips hold both on the fabric.
 - **Firmware:** deep sleep almost always. Wakes on a timer (aligned to the clock), on the button, and for
   scheduled moves. Ends of travel are felt through the encoder (stall or sudden slow-down), there are no end switches.
 
 Size: the body is 180 x 82.7 x 39 mm (160 without the bumpers), because the motor sits across the rod, directly on the roller.
-A geared or belted layout could bring the depth to about 64 mm (not designed). The battery box is 24 x 34 x 99 mm.
+A geared or belted layout could bring the depth to about 64 mm (not designed). The battery box is 38 x 32 x 111 mm.
 
 ## Numbers (from `docs/calculations.md`; estimates are marked there)
 
-From before the review: see "Known issues", point 5.
+See "Known issues", point 5.
 
 - Push force needed: 6.9 N worst case, 10.3 N with margin. Spring clamp force 20-28 N.
-- One metre of travel: about 20 s at 3.7 V (estimate).
-- Sleep current 24 uA (datasheet values added up). Per day with a hub contact every 5 min and 2 moves: 18.3 mAh (estimate).
-- No sun at all: about 96 days on a 2200 mAh cell at 5 min (estimate).
+- One metre of travel: about 23 s at 3.7 V (estimate).
+- Sleep current 63 uA (datasheet values added up). Per day with a hub contact every 5 min and 2 moves: 19.7 mAh (estimate).
+- No sun at all: about 89 days on a 2200 mAh cell at 5 min (estimate).
 - Sun, worst month, behind glass (derate 0.3 is an estimate): south 124 mAh/day, east or west 64, north 14.
   A north window does not cover 5 min contacts in winter.
 
@@ -143,15 +144,16 @@ Checked on a computer:
   ends of its travel, and of every pair in the battery box: "FIT CHECK: ALL OK". Known issue 9 is a pair that is not on that list. Pictures looked at.
 - `electronics/schematic.py`: every pin of the net list is on exactly one net and every net is drawn.
 - `firmware`: compiles for `seeed_xiao_esp32c6` (flash 81 % of the default app partition).
-  `firmware/test/run.sh`: 187 checks of the hardware-free logic pass (stall and obstacle detector, battery states,
-  charge temperature gate, schedule incl. a daylight-saving change, hub reply parser).
+  `firmware/test/run.sh`: 182 checks of the hardware-free logic pass (stall and obstacle detector, battery states,
+  when to read the cell, schedule incl. a daylight-saving change, hub reply parser).
 
 Not checked (needs hardware):
 
 - No part has been printed. Fits with bought parts come from maker drawings, not from parts in hand.
 - The battery box has not hung on a curtain: grip of the clips, weight and temperature are calculated.
+- Nothing has run over the USB-C cable: voltages, losses, the one-way switches and the stop at 45 C are calculated from datasheets.
 - The firmware has never run on a board. Motor direction, encoder sign, sleep current, the wake-up button,
-  the held charge-off pin during sleep and the Wi-Fi link are all untested.
+  turning the panel off to read the cell, and the Wi-Fi link are all untested.
 - The hub side of `docs/hub-protocol.md` does not exist, so hub control and pair sync by hub are untested end to end.
 - Spring rate, friction values, energy per hub contact, solar derate and the daylight thresholds are estimates.
 
@@ -159,34 +161,30 @@ Not checked (needs hardware):
 
 Charger board (Adafruit bq25185), before wiring:
 
-1. Remove the green PWR LED (or its resistor). It hangs on the load rail and is lit on battery too: about 38 mAh/day.
-2. Cut the TH jumper. The two NTC wires of the battery cable go to TH and to a GND pad of this board, not to the battery's minus wire.
-   One more wire goes from TH through 10 k (R5) to the XIAO's GPIO4 pad (MTMS, back).
-3. Solder a JST-PH lead of up to 10 cm to the two thick cores of the battery cable: the BATT plug takes thin leads only.
+1. Remove both LEDs, the green one (PWR) and the orange one (CHG). They hang on the load rail: about 38 mAh a day for the green one, 15-20 for the orange one.
+2. Cut the TH jumper. The two NTC wires go to TH and to a GND pad of this board. Use the 6.8 k NTC from the parts list: with a usual 10 k one the charger
+   only stops at 60 C.
+3. A wire from the output of U4 goes to the pad of diode D2 that faces the USB-C socket, the end **without** the stripe.
 
-Wiring: `electronics/wiring.md`. The XIAO is fed on its BAT pads (back side) from the charger's LOAD output, up to 4.5 V.
-The minus pad is next to "D8" and the plus pad is next to "D5" ([Seeed wiki](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/)). C3 is polarised: its plus side goes to VSYS.
+Wiring: `electronics/wiring.md`. The XIAO is fed on its BAT pads (back side) from the USB-C socket's board, up to 5.15 V.
+The minus pad is next to "D8" and the plus pad is next to "D5" ([Seeed wiki](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/)). C3 is polarised: its plus side goes to VLINK.
 That is inside the limits of the parts behind those pads: [SGM40567](https://www.sg-micro.com/product/SGM40567) 6 V maximum, [SGM6029](https://www.sg-micro.com/product/SGM6029) 5.5 V input
 ([XIAO schematic](https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32C6/XIAO-ESP32-C6_v1.0_SCH_PDF_24028.pdf)).
-The charger's USB-C is not reachable in the body; the XIAO's USB-C is, through the cover. Plugging USB into the XIAO
-also charges the cell through the XIAO's own charger, without the temperature gate: do that at room temperature.
+Three USB-C sockets, three jobs: the one in the robot's wall and the one on the box belong to the cable, the one on the XIAO, through the cover, is for flashing.
 
 Printing: the STL files are already turned to their print orientation. PETG or ABS/ASA, not PLA: the body sits in a
 sunny window. For the battery box a flame-retardant filament is better, for example [Prusament PETG V0](https://www.prusa3d.com/product/prusament-petg-v0/). Screws, bearings, springs and O-rings: `docs/parts.md`.
 
 Battery box:
 
-![The battery box closed, cut open and taken apart: cell with temperature sensor, fuse, cap with two screws, cable with plug](cad/out/view_battery_box.png)
+![The battery box closed, cut open and taken apart: cell with temperature sensor, fuse and one-way switch, charger board, cap with two screws, USB-C plug](cad/out/view_battery_box.png)
 
-1. Cut 10 cm of the battery cable and strip it so that 45 mm of the jacket stay: a short end for the plug, a long end for the box. Solder the female
-   half of the plug to the short end. Lead the long end through the cap and put a zip tie around the jacket under it: the tie takes the pull, not the solder joints.
-2. Solder the fuse into the plus wire and the NTC to the two thin wires. Tape the NTC to the cell, where the box has its channel.
-3. Solder the pack's leads last. **Never solder directly onto a cell, and cut the pack's two leads one at a time:** cutters across both short the cell.
+1. The box has a channel on each side of the cell. Tape the NTC to the cell where one channel is. Fuse and one-way switch U4 (on its adapter, with C7) go into the other one.
+2. Solder the pack's leads last. **Never solder directly onto a cell, and cut the pack's two leads one at a time:** cutters across both short the cell.
    Put heat-shrink tube over every joint.
-4. Slide the cell in and close the cap with two M3 x 12 screws. The hole in the floor stays open: it lets gas out and helps to push the cell out.
-5. In the robot the cable goes through the hole in the room-side wall, with a zip tie right behind the wall. Turn the head of the tie towards the cover:
-   on the other side there is no room for it.
-6. Check plus and minus at the plug with a meter. Plug the battery in last. **Never leave a USB plug on a battery cable.**
+3. Before the board goes in, check with a meter: plus and minus at the BATT plug, and the cell's voltage at the plus of the USB-C socket.
+4. Slide the cell in, then the charger board into its grooves, USB-C socket up. The wires fold into the 10 mm between the two.
+5. Close the cap with two M3 x 12 screws. It holds the board down. The hole in the floor stays open: it lets gas out and helps to push the cell out.
 
 Fitting to a rod: look up the rod diameter in `cad/fit_check.md` ("Yoke and hole by rod diameter"), pin the yoke
 legs in that hole, then set the two spring screws under the cover until the roller grips without slipping.
@@ -206,12 +204,12 @@ Each end has a bumper plate with a slot behind it. Two ways to mount:
 
 Then the battery box:
 
-1. Cut the cable to the rod's height above the floor minus 1.8 m, but never longer than 1 m. For a rod at 2.4 m that is 0.6 m.
+1. Choose the cable: 0.5 m for a rod 2.25 m or more above the floor, 1 m for a rod 2.75 m or more above it, never longer. Plug it into the robot.
 2. Lead it from the robot over the top hem and down the room side, at least 50 mm behind the curtain's front edge, so that the sun does not reach the box.
 3. From the window side, push a clip over fabric and cable every 15 cm. Start about 10 cm below the hem, because robot and fabric move a little against
    each other. Two more clips hold the box by the rail on its back. They are made for fabric about 0.5 mm thick: for another one print them with `--fabric`.
 4. **Safety:** no loop and no loose piece of cable. The box must end at least 1.6 m above the floor: hanging cords can strangle small children
-   ([CCPC on blind cords](https://www.ccpc.ie/consumers/product-safety/child-safety/window-blinds/)). The plug comes apart when somebody pulls on the box.
+   ([CCPC on blind cords](https://www.ccpc.ie/consumers/product-safety/child-safety/window-blinds/)). The plugs come apart when somebody pulls on the box, but only at 6-20 N (USB-C specification). They do not replace the height and the clips.
 
 ## Firmware
 
@@ -236,12 +234,11 @@ pio device monitor       # console; type: help
 Behaviour:
 
 - **Stall / obstacle:** the motor task stops within about 0.3 s when the encoder stands still, or the speed drops
-  below 40 % of the best speed of that move or below 30 % of the motor's no-load speed (both limits are estimates). It also stops on a time limit and when the cell sags below 3.1 V.
-- **Low battery:** under 3.50 V it talks to the hub every 15 min at most; under 3.45 V it refuses to move and
+  below 40 % of the best speed of that move or below 30 % of the motor's no-load speed (both limits are estimates). It also stops on a time limit and when the supply sags below 3.05 V.
+- **Low battery:** when the cell is under 3.60 V it talks to the hub every 15 min at most; under 3.55 V it refuses to move and
   reports every 6 h. It recovers 0.1 V above each limit.
-- **Charge temperature:** checked at least every 5 min in daylight with the NTC on the cell. Charging is switched off at
-  45 C and above and at 0 C and below (cell datasheet limits), back on at 42 C / 3 C. The charger's own NTC window (2-60 C) stays as the backstop. The switch-off pin costs
-  0.33 mA while it is active.
+- **Charging:** the charger in the box does it alone, and stops by itself at about 45 C and -4 C. The robot has no data wire to it. Once an hour in the light,
+  and before a move, it turns the panel off for less than 0.1 s to read the cell. While the motor runs the panel is off too.
 - **Two robots:** same clock and same schedule = they move in the same second. A hub command carries a start
   second for both. A button press on one robot reaches the other through the hub at its next contact
   (up to one contact interval later). Without a hub only the schedule and daylight triggers are in sync.
@@ -255,4 +252,4 @@ Behaviour:
 4. Rod height above the glass: the panel must look through glass. On a 25 mm rod the panel's cells sit 24-84 mm below the rod's centre.
    `--panel-drop` lowers it by up to 20 mm.
 5. Which way the window faces, and how deep the recess is: both decide how much sun the panel gets.
-6. Rod height above the floor: it decides how long the battery cable may be, see "Fitting to the curtain".
+6. Rod height above the floor: it decides how long the USB-C cable may be, see "Fitting to the curtain".

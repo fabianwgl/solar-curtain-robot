@@ -31,8 +31,8 @@ COLORS = {
     "cell": (0.20, 0.55, 0.88), "charger": (0.10, 0.50, 0.28), "xiao": (0.10, 0.50, 0.28),
     "driver": (0.10, 0.50, 0.28), "panel_frame": (0.78, 0.78, 0.76), "panel": (0.07, 0.10, 0.32),
     "cup": (0.96, 0.58, 0.12), "spring": (0.72, 0.72, 0.75), "bearing": (0.72, 0.72, 0.75),
-    "battery": (0.93, 0.93, 0.90), "clip": (0.96, 0.58, 0.12), "cable": (0.72, 0.72, 0.74), "plug": (0.15, 0.15, 0.16),
-    "ntc": (0.15, 0.15, 0.16), "tie": (0.15, 0.15, 0.16), "fuse": (0.10, 0.50, 0.28), "cap_screw": (0.72, 0.72, 0.75),
+    "battery": (0.93, 0.93, 0.90), "clip": (0.96, 0.58, 0.12), "usb_board": (0.10, 0.50, 0.28), "power_board": (0.10, 0.50, 0.28), "switch": (0.75, 0.20, 0.15),
+    "usb_plug": (0.22, 0.22, 0.24), "plug": (0.22, 0.22, 0.24), "ntc": (0.15, 0.15, 0.16), "fuse": (0.10, 0.50, 0.28), "cap_screw": (0.72, 0.72, 0.75),
 }
 
 
@@ -157,15 +157,15 @@ def main():
         scenes.append((parts, (0, (i - 1) * 130.0, 0), {}, []))
     shot("view_rods_15_25_40mm", scenes, size=(2000, 1000), position=(1.0, 0.0, 0.0), zoom=1.9)
     # 5. side view (along Y), body see-through: arm, roller, springs
-    shot("view_side_25mm", [(p25, (0, 0, 0), {"body": 0.15, "cover": 0.4}, ["panel", "cable", "tie_wall", "xiao", "charger", "driver"])],
+    shot("view_side_25mm", [(p25, (0, 0, 0), {"body": 0.15, "cover": 0.4}, ["panel", "usb", "power_board", "xiao", "driver"])],
          size=(2000, 1000), position=(0.0, 1.0, 0.0), zoom=1.6)
     # 6. battery box, from the room side: closed, cut open, taken apart. 7. its back with the rail and the two clips
     half = cr.box(-60, 60, 0, 60, -10, 200)
     opened = {k: (v.cut(half) if k in ("battery_box", "battery_cap") else v) for k, v in b.pod.items() if k != "cap_screw_1"}
-    lift = {"battery_cap": 78, "cap_screw": 104, "cable_pod": 78, "tie_pod": 78, "plug": 78, "cell": 74, "ntc": 74, "fuse": 80}
+    lift = {"battery_cap": 86, "cap_screw": 102, "plug": 114, "charger": 76, "cell": 70, "ntc": 70, "fuse": 70, "switch": 70}
     apart = {k: v.translate(cr.V(0, 0, next((z for n, z in lift.items() if k.startswith(n)), 0))) for k, v in b.pod.items()}
     shot("view_battery_box", [(b.pod, (70, 0, 0), {}, []), (opened, (0, 0, 0), {}, []), (apart, (-75, 0, 0), {}, [])],
-         size=(1600, 1500), position=(-0.35, 1.0, 0.35), zoom=1.12)
+         size=(1400, 1400), position=(-0.35, 1.0, 0.35), zoom=1.12)
     shot("view_battery_clips", [(b.pod, (0, 0, 0), {}, [])], size=(1000, 1500), position=(-0.8, -1.0, 0.35), zoom=1.4)
 
 

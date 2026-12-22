@@ -13,20 +13,26 @@ Read "Known issues" in the README before ordering: the springs will change.
 | M1 | Pololu 298:1 Micro Metal Gearmotor HPCB 6V, 12 CPR encoder, **side** connector | 1 | [Pololu #5199](https://www.pololu.com/product/5199) | 32.45 USD (price of the twin #5198) | 3.4 kg cm stall at 6 V, encoder works from 2.7 V |
 | - | 6-pin JST SH cable, 12 cm | 1 | [Pololu #4762](https://www.pololu.com/product/4762) | 2.10 USD | Fits the encoder connector |
 | U3 | Pololu DRV8838 carrier | 1 | [Pololu #2990](https://www.pololu.com/product/2990) | 5.95 USD | 0-11 V motor supply, 1.7 A |
-| U2 | Adafruit bq25185 solar charger | 1 | [Adafruit #6091](https://www.adafruit.com/product/6091) | 6.95 USD | Takes the panel directly, feeds the load while charging, NTC input ([guide](https://learn.adafruit.com/adafruit-bq25185-usb-dc-solar-lithium-ion-polymer-charger)) |
+| U2 | Adafruit bq25185 solar charger | 1 | [Adafruit #6091](https://www.adafruit.com/product/6091) | 6.95 USD | In the battery box. Its USB-C socket is the socket of the box. NTC input ([guide](https://learn.adafruit.com/adafruit-bq25185-usb-dc-solar-lithium-ion-polymer-charger)) |
 | BT1 | 18650 cell **with protection** | 1 | see "Battery" | | |
 | PV1 | Solar panel 6 V 1 W, 110 x 60 x 3 mm | 1 | sold by many shops | | 166 mA at 6 V. The tray is made for this size |
-| RT1 | NTC 10 k, B 3435, with leads | 1 | any | | The curve the charger chip expects. Taped to the cell |
-| F1 | Fuse 3 A, axial, 2.8 x 7.1 mm | 1 | [Littelfuse 0251003](https://www.littelfuse.com/products/fuses/axial-radial-thru-hole-fuses/pico-fuses/251/251003.aspx) | | In the plus lead next to the cell. It protects the cable: opens within 0.3 s at 8.25 A |
-| J1 | Plug XT30(2+2), female half and male half | 1 pair | Amass ([data sheet](https://datasheet.lcsc.com/datasheet/pdf/8a36c80ffc29e926cf78cd59e3e4c412.pdf)) | | Power and NTC in one plug, 15 A. Comes apart at 12-34 N |
-| - | Battery cable, 4 cores | up to 1 m | see "Battery cable" | | |
+| U4, U6 | One-way switch MAX40200AUK+T | 2 | [Analog Devices](https://www.analog.com/en/products/max40200.html) | about 1-2 USD | One in the box, one in the robot. Blocks from the first microamps on and loses only about 0.1 V at 0.5 A. A Schottky diode loses 0.3 V: too much for the controller when the motor is stalled |
+| - | Adapter board SOT-23 to 0.1 inch | 2 | [SparkFun BOB-00717](https://www.sparkfun.com/sparkfun-sot23-to-dip-adapter.html) | 1.25 USD | For U4 and U6, which are 3 mm small |
+| U5 | 5 V regulator MCP1702-5002E/TO | 1 | [Microchip](https://www.microchip.com/en-us/product/MCP1702) | | In the robot. The bare panel gives up to about 7 V, too much for a USB-C cable and for the controller |
+| J1 | USB-C socket on a board, with 5.1 k resistors | 1 | [Adafruit #4090](https://www.adafruit.com/product/4090) | 2.95 USD | The socket of the robot |
+| W1 | USB-C to USB-C cable marked 5 A or 100 W | 1 | see "USB-C cable" | | |
+| RT1 | NTC **6.8 k**, B 3977, with leads | 1 | [Vishay NTCLE100E3682HB0](https://www.vishay.com/en/product/29049/) | | Taped to the cell. **Not the usual 10 k:** with 6.8 k the charger stops at about 45 C, with 10 k only at 60 C |
+| F1 | Fuse 3 A, axial, 2.8 x 7.1 mm | 1 | [Littelfuse 0251003](https://www.littelfuse.com/products/fuses/axial-radial-thru-hole-fuses/pico-fuses/251/251003.aspx) | | In the plus lead next to the cell. For a short circuit in the box: opens within 0.3 s at 8.25 A |
 | SW1 | Push button 6 x 6 mm, 4.3 mm high | 1 | any | | |
-| C3 | 47 uF, 16 V or more, low ESR, up to 5 x 11 mm | 1 | any | | At the motor driver, plus side to VSYS. Not bigger: the charger allows 100 uF on its load rail, and the boards already have about 33 uF there |
-| C1, C2, C4 | 100 nF ceramic | 3 | any | | |
+| C3 | 47 uF, 16 V or more, low ESR, up to 5 x 11 mm | 1 | any | | At the motor driver, plus side to VLINK. Not bigger: U4 and U6 allow 100 uF behind them, and the boards already have about 33 uF there |
+| C1 | 10 nF ceramic | 1 | any | | Small, so that the battery reading settles within 80 ms |
+| C2, C4 | 100 nF ceramic | 2 | any | | |
+| C5, C6, C7 | 1 uF ceramic, 16 V or more | 3 | any | | At U5, U6 and U4 |
 | R1, R2, R3 | 2.2 Mohm | 3 | any | | 5 % parts: set the reading once with the `vbat` command |
 | R4 | 1 Mohm | 1 | any | | |
-| R5 | 10 kohm | 1 | any | | Protects the controller's pin if a pinched cable joins the NTC wire and the battery |
-| - | JST-PH 2-pin lead, female | 2 | any | | Battery and load plugs of the charger |
+| R5, R6 | 470 kohm | 2 | any | | Keep the panel switched on when the controller does nothing |
+| - | JST-PH 2-pin lead, female | 2 | any | | Battery and load plugs of the charger, both inside the box |
+| - | Perfboard, about 25 x 20 mm | 1 | any | | For U5, U6 and the small parts next to them |
 
 Small panels are often sold with impossible ratings. Full sun is about 1000 W per m2 and such cells turn roughly a fifth of it into power,
 so a panel of 40 cm2 cannot give 2 W.
@@ -45,20 +51,25 @@ Second choice: a bare protected cell up to 69.5 x 18.5 mm, for example XTAR 1865
 - Never solder directly onto a cell: the heat damages it. Use a pack with leads, or have a shop spot-weld tabs.
 - Cut the pack's two leads one at a time. Cutters across both of them short the cell.
 - Plug polarity is not standard between sellers. Check plus and minus with a meter against the marks on the charger
-  board before the first plug-in. Do the same for the lead from LOAD to the battery pads of the XIAO.
-- The female half of the plug belongs on the battery box: its contacts sit deep inside, so nothing can short them.
+  board before the first plug-in.
+- Never lead the cell to a USB-C plug or socket without U4. Without it the 5 V from the robot goes past the charger into the cell.
 
-### Battery cable
+### USB-C cable
 
-Two thick cores carry the power (20 AWG or 0.5 mm2), two thin ones the NTC. One of these:
+Any USB-C to USB-C cable that is **marked 5 A or 100 W**, for example [Delock 80763](https://www.delock.com/produkt/80763/merkmale.html) (1 m; about 3.8 mm thick
+according to a shop's data, not measured). A cable for 3 A may lose 80 mV more in a stall, and then the controller can restart.
 
-- The easy one: a USB 2.0 cable with "28AWG/1P + 20AWG/2C" printed on it. **Cut both USB plugs off:** with a USB plug left on, someone could push the battery into a charger.
-- [L-com CSUSB](https://www.l-com.com/usb-usb-revision-20-compliant-bulk-cable-gray-100-ft-spool), sold on a 100 ft spool: 2 x 20 AWG + 2 x 28 AWG, passed the VW-1 flame test.
-- A control cable LiYY 4 x 0.5 mm2, about 5.6 mm thick.
+- **Length:** 0.5 m for a rod 2.25 m or more above the floor, 1 m for a rod 2.75 m or more above it, never longer (`docs/calculations.md`, 7).
+- Rail and clips are made for a cable 3.8 mm thick. Measure yours, and make them to match if it differs: `uv run cad/curtain_robot.py --cable 4.5`
+- The openings take the largest plug body that USB-C allows, 12.35 x 6.5 mm. Thick "armoured" plugs do not fit.
 
-Hole, rail and clips are made for a cable 5.1 mm thick. Measure yours, and make them to match if it differs: `uv run cad/curtain_robot.py --cable 5.6`
+What you can plug in where:
 
-Length: at most the rod's height above the floor minus 1.8 m, and never more than 1 m (`docs/calculations.md`, 7).
+| | Robot | Battery box |
+|---|---|---|
+| The other end of the cable | normal use | normal use |
+| Phone charger, USB-A socket with an A-to-C cable | runs the robot | charges the cell |
+| Phone charger, USB-C socket | runs the robot | may refuse: it starts only when it finds no voltage on the cable, and the box puts the cell's voltage there |
 
 ## Mechanical
 
@@ -73,8 +84,8 @@ Length: at most the rod's height above the floor minus 1.8 m, and never more tha
 | M3 x 70, or M3 threaded rod cut to 70 mm (idler axles) | 2 |
 | M3 nut | 6 (2 preload, 4 idler axles) |
 | Shim washer 3 x 5 x 0.5 mm (roller axle, under the screw head) | 1 |
-| M2.5 x 6 (charger board) | 4 |
-| Zip tie, up to 3 mm wide (1 motor, 2 battery cable) | 3 |
+| M2.5 x 6 (USB-C board) | 2 |
+| Zip tie, up to 3 mm wide (motor) | 1 |
 
 Countersunk heads do not seat in these holes: use pan or socket heads.
 
@@ -91,10 +102,11 @@ with 2.3-3.3 kg, without its coils touching. That gives the 20-28 N at the rolle
 
 ## Changes to the charger board
 
-1. Remove the green PWR LED: it stays lit on battery and costs about 38 mAh a day (calculated from the board schematic).
-2. Cut the TH jumper. The two NTC wires of the battery cable go to TH and to a GND pad of this board, not to the battery's minus wire.
-   One more wire goes from TH through R5 to the XIAO's GPIO4 pad (MTMS, on the back).
-3. The BATT plug takes thin leads only: solder a JST-PH lead of up to 10 cm to the two thick cores, inside the robot.
+1. Remove both LEDs, the green one (PWR) and the orange one (CHG). Both hang on the load rail: the green one costs about 38 mAh a day, the orange one
+   15-20 mAh a day while charging (calculated from the board schematic).
+2. Cut the TH jumper. The two NTC wires go to TH and to a GND pad of this board.
+3. Lead a wire from the output of U4 to the pad of diode D2 that faces the USB-C socket, the end **without** the stripe. That is the plus of the socket (VBUS).
+   Not to the end with the stripe: from there the diode blocks the way to the socket, and the robot gets nothing at night.
 
 ## Printed parts
 

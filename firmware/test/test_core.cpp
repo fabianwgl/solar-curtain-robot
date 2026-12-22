@@ -95,13 +95,6 @@ int main() {
     CHECK(run(800) == V::Blocked && run(1760) == V::Ok && run(0) == V::Stalled);
   }
 
-  // cell temperature from the charger's sensor pin: 38 uA through 10 k / B 3435
-  CHECK(isnan(ntcTempC(0)) && isnan(ntcTempC(39)));
-  CHECK(fabsf(ntcTempC(380) - 25.0f) < 0.1f);
-  CHECK(fabsf(ntcTempC(184) - 45.0f) < 1.0f && fabsf(ntcTempC(115) - 60.0f) < 1.0f);  // 0.115 V = the charger's own hot limit
-  CHECK(fabsf(ntcTempC(1008) - 2.0f) < 1.0f);                                         // 1.0075 V = its cold limit
-  CHECK(chargeBlocked(false, ntcTempC(2500)));                                        // broken wire: charging off
-
   // too many wake-ups with the button already up
   {
     Ghosts g = {};
@@ -113,21 +106,21 @@ int main() {
 
   // battery states with hysteresis
   using B = Battery;
-  CHECK(batteryState(B::Normal, 3900) == B::Normal);
-  CHECK(batteryState(B::Normal, 3499) == B::Low);
-  CHECK(batteryState(B::Low, 3550) == B::Low);
-  CHECK(batteryState(B::Low, 3600) == B::Normal);
-  CHECK(batteryState(B::Low, 3449) == B::Critical);
-  CHECK(batteryState(B::Normal, 3300) == B::Critical);
-  CHECK(batteryState(B::Critical, 3540) == B::Critical);
-  CHECK(batteryState(B::Critical, 3550) == B::Low);
-  CHECK(batteryState(B::Critical, 3700) == B::Normal);
+  CHECK(batteryState(B::Normal, 4000) == B::Normal);
+  CHECK(batteryState(B::Normal, 3599) == B::Low);
+  CHECK(batteryState(B::Low, 3650) == B::Low);
+  CHECK(batteryState(B::Low, 3700) == B::Normal);
+  CHECK(batteryState(B::Low, 3549) == B::Critical);
+  CHECK(batteryState(B::Normal, 3400) == B::Critical);
+  CHECK(batteryState(B::Critical, 3640) == B::Critical);
+  CHECK(batteryState(B::Critical, 3650) == B::Low);
+  CHECK(batteryState(B::Critical, 3800) == B::Normal);
 
-  // charge temperature gate: 0..45 degC, back on 3 degC inside
-  CHECK(!chargeBlocked(false, 25.0f) && !chargeBlocked(false, 44.9f) && !chargeBlocked(false, 0.1f));
-  CHECK(chargeBlocked(false, 45.0f) && chargeBlocked(false, 60.0f) && chargeBlocked(false, 0.0f) && chargeBlocked(false, -5.0f));
-  CHECK(chargeBlocked(true, 43.0f) && !chargeBlocked(true, 42.0f));
-  CHECK(chargeBlocked(true, 2.0f) && !chargeBlocked(true, 3.0f));
+  // reading the cell: always in the dark, in the light only now and then
+  CHECK(cellReadDue(false, 1000, 1001, 3600) && cellReadDue(true, 0, 1001, 3600));
+  CHECK(!cellReadDue(true, 1000, 4599, 3600) && cellReadDue(true, 1000, 4600, 3600));
+  CHECK(cellReadDue(true, 5000, 1000, 3600));  // clock set back: read, no trap
+  CHECK(onSun(5000, 4200) && onSun(4350, 3700) && !onSun(3660, 3700) && !onSun(3950, 3700));
 
   // daylight
   Light l = {false, 0};

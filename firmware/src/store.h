@@ -20,7 +20,7 @@ struct Settings {
   core::Entry sched[core::MAX_ENTRIES] = {};
   uint8_t schedCount = 0, schedVersion = 0;
   int8_t dawnPercent = -1, duskPercent = -1;  // position to take at dawn / dusk; -1 = off
-  uint16_t vbatCal = 1000;                    // per mille correction of the battery reading
+  uint16_t vbatCal = 1000;                    // per mille correction of the supply and cell reading
 };
 
 struct Rtc {
@@ -34,7 +34,8 @@ struct Rtc {
   uint32_t lastButtonAt;
   uint8_t lastButtonPercent;
   uint8_t battery;             // core::Battery
-  bool chargeBlocked;
+  uint16_t cellMv;             // last reading of the cell
+  uint32_t cellAt;             // when that was
   core::Light light;
   uint8_t lastResult;          // motor::Result of the last move
   uint8_t lastSource;

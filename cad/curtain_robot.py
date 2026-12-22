@@ -7,12 +7,13 @@
     uv run cad/curtain_robot.py                # build, check fit at 15/25/40 mm, export STL + STEP
     uv run cad/curtain_robot.py --rod 28       # also export an assembly for a 28 mm rod
     uv run cad/curtain_robot.py --check-only   # fit check only, no files
-    uv run cad/curtain_robot.py --cable 5.6 --fabric 0.8   # hole, rail and clips for another cable or a thicker curtain
+    uv run cad/curtain_robot.py --cable 5.6 --fabric 0.8   # rail and clips for another cable or a thicker curtain
 
 Frame: X along the rod, Y across it (-Y = window side, +Y = room side), Z up.
 Origin: drive roller axis with the swing arm at mid travel. Units: mm.
 
-v2, not printed yet: the cell sits in its own box on the room side of the curtain, on a cable (section "battery box").
+v3, not printed yet: cell and charger sit in a box on the room side of the curtain, on a USB-C cable with a socket at each end
+(sections "USB-C" and "battery box").
 Bought-part sizes come from maker drawings (docs/parts.md).
 """
 from __future__ import annotations
@@ -44,14 +45,24 @@ ORING_ID, ORING_CS = 16.0, 3.0
 CELL_D, CELL_L = 18.4, 69.0
 # Adafruit bq25185 charger #6091: 1.25 x 1.00 in, holes on 1.05 x 0.80 in
 CHG_L, CHG_W, CHG_T = 31.75, 25.4, 7.2
-CHG_HOLE_DX, CHG_HOLE_DY = 26.67, 20.32
+PCB_T = 1.6
+CHG_MOUTH = 1.02                    # its USB-C socket sticks out over the long edge (board file)
+CHG_JST = (4.45, 8.0, 0.68, 8.18)   # battery and load sockets: distance from the middle, width, from/to above the lower edge
+# USB-C socket on a small board: Adafruit #4090, 0.8 x 0.55 in. The socket's mouth is flush with the board's edge (board file)
+USB_L, USB_W = 20.32, 13.97
+USB_HOLE_X, USB_HOLE_Y = 7.62, 2.54     # its two 2.5 mm holes: from the middle, and behind the front edge
+USB_SHELL_W, USB_SHELL_T, USB_SHELL_L = 8.94, 3.26, 7.35
+USB_BODY_W, USB_BODY_T = 12.35, 6.5     # largest plug body that the USB-C rules allow
+# one-way switch on a SOT-23 adapter: SparkFun BOB-00717, 0.34 x 0.46 in, about 2.7 mm thick with the chip
+SW_L, SW_W, SW_T = 11.7, 8.64, 2.7
+# regulator and one-way switch in the robot, on a piece of perfboard (own estimate of the space)
+PWR_L, PWR_W, PWR_T = 25.0, 20.0, 9.0
 # Seeed XIAO ESP32C6: 21 x 17.8 mm
 XIAO_L, XIAO_W = 21.0, 17.8
 # Pololu DRV8838 carrier #2990: 0.5 x 0.4 in
 DRV_L, DRV_W = 12.7, 10.16
-# fuse in the battery box: Littelfuse PICO II 3 A (0251003). Plug: Amass XT30(2+2), both halves together (length estimated)
+# fuse in the battery box: Littelfuse PICO II 3 A (0251003)
 FUSE_D, FUSE_L = 2.8, 7.11
-PLUG_W, PLUG_T, PLUG_L = 15.5, 5.2, 20.0
 # solar panel 6 V 1 W: 110 x 60 x 3 mm
 PANEL_L, PANEL_H, PANEL_T = 110.0, 60.0, 3.0
 
@@ -103,25 +114,34 @@ BUMP_X = 90.0               # outer face; must stick out further than the idler 
 BUMP_Y = 14.0               # half width
 BUMP_T = 3.0
 
+# USB-C: a socket in the robot's room-side wall and one in the cap of the battery box. The plug's body goes a little way into
+# the opening, so the plastic takes the sideways load and not the socket.
+USB_X, USB_Z = 40.0, -6.0           # axis of the socket in the robot
+USB_GAP = 0.3                       # around the largest allowed plug body
+
 # battery box: hangs on the room side of the curtain, in its shade (docs/calculations.md, section 7).
 # Its own frame: Z up, origin on the cell's axis at the outer floor, -Y = the curtain, +Y = the room.
-CABLE_D = 5.1               # battery cable, 2 x 20 AWG + 2 x 28 AWG in one jacket (--cable for another one)
+CABLE_D = 3.8               # USB-C cable, 5 A (--cable for another one). Clips and rail are made for it
 FABRIC_T = 0.5              # curtain fabric under the clips (--fabric for another one)
-CABLE_X, CABLE_Z = 45.0, -5.0       # where the cable leaves the body, through the room-side wall
-POD_W, POD_R = 24.0, 4.0            # outside width and depth, corner radius
+POD_W, POD_D, POD_R = 38.0, 24.0, 4.0       # outside width and depth, corner radius
 POD_BORE = 19.4                     # for a cell of up to 18.5 mm
 POD_FLOOR = 2.0
-POD_CELL_ROOM, POD_WIRE_ROOM = 70.0, 27.0   # length for the cell, and above it for the fuse and the wires
-POD_H = POD_FLOOR + POD_CELL_ROOM + POD_WIRE_ROOM
-POD_SCREW = 8.9                     # cap screws: distance from the axis in X and in Y, in two opposite corners
-CAP_T = 3.0                         # cap plate, and the length of its spigot
-RAIL_OFF = 5.0                      # centre of the round rail behind the box: room for a clip, and an air gap to the warm fabric
-CLIP_W, CLIP_T = 12.0, 1.3
+POD_CELL_ROOM, POD_WIRE_ROOM = 70.0, 10.0   # length for the cell, and above it for plugs and wires under the charger board
+POD_SIDE_X, POD_SIDE_Y = 14.4, 6.0  # channels left and right of the cell (half sizes): NTC and wires; fuse and one-way switch
+CHG_Z = POD_FLOOR + POD_CELL_ROOM + POD_WIRE_ROOM   # lower edge of the charger board, which stands upright with its USB-C up
+POD_H = CHG_Z + CHG_W + 0.2         # the cap holds the board down
+POD_IN_X, POD_IN_Y = 16.3, 9.7      # room above the cell (half sizes)
+CHG_GRIP = 1.3                      # how far the grooves reach over the edges of the board
+POD_SCREW_X, POD_SCREW_Y = 15.2, 8.4    # cap screws, in two opposite corners
+CAP_T = 3.0                         # cap plate
+RAIL_OFF = 4.5                      # centre of the round rail behind the box: room for a clip, and an air gap to the warm fabric
+CLIP_W, CLIP_T = 12.0, 1.1
 CLIP_ARM = math.radians(120.0)      # each arm of the clip reaches this far around the rail or the cable
-CLIP_ZONES = (8.0, 78.0)            # lower edge of the two clips on the rail
+CLIP_ZONES = (8.0, 84.0)            # lower edge of the two clips on the rail
 
 # parts placed inside
-CHG_CX, CHG_CY = 42.0, -12.0
+DRV_X, DRV_Y = 22.0, 18.0           # motor driver, on foam tape under the top plate
+PWR_X, PWR_Y = 27.0, -22.0          # regulator board, same
 XIAO_X, XIAO_Y0 = 40.0, 10.4
 
 
@@ -318,21 +338,19 @@ def make_body():
         add.append(cyl_z(3.5, Z_FLOOR, Z_IN_TOP, x, y))
         sub.append(cyl_z(1.35, Z_FLOOR - 1, Z_FLOOR + 12, x, y))
 
-    # charger board posts (M2.5 thread-forming)
+    # USB-C socket: its board hangs under the top plate on two M2.5 screws, its front edge against the room-side wall.
+    # A rib behind it takes the push of the plug
+    z_pcb = USB_Z + USB_SHELL_T / 2 + PCB_T         # back of the board
     for dx in (-1, 1):
-        for dy in (-1, 1):
-            x, y = CHG_CX + dx * CHG_HOLE_DX / 2, CHG_CY + dy * CHG_HOLE_DY / 2
-            add.append(cyl_z(2.5, Z_IN_TOP - 4.0, Z_IN_TOP, x, y))
-            sub.append(cyl_z(1.05, Z_IN_TOP - 5.0, Z_IN_TOP - 0.2, x, y))
+        x, y = USB_X + dx * USB_HOLE_X, Y_IN1 - USB_HOLE_Y
+        add.append(box(x - 2.5, x + 2.5, y - 2.5, Y_IN1, z_pcb, Z_IN_TOP))
+        sub.append(cyl_z(1.05, z_pcb - 1, Z_TOP - 1.2, x, y))
+    add.append(box(USB_X - 4, USB_X + 4, Y_IN1 - USB_W - 2.4, Y_IN1 - USB_W - 0.2, z_pcb - PCB_T, Z_IN_TOP))
+    sub.append(usb_opening(Y_IN1 - 1, BY1 + 1))
 
     # XIAO backing wall (board held with foam tape; window for the battery pads on its back)
     add.append(box(XIAO_X - 2.4, XIAO_X, XIAO_Y0 - 0.4, XIAO_Y0 + XIAO_W + 0.4, Z_FLOOR + 3.0, Z_IN_TOP))
     sub.append(box(XIAO_X - 3, XIAO_X + 1, XIAO_Y0 + 3.5, XIAO_Y0 + XIAO_W - 3.5, Z_FLOOR + 2, -16))
-
-    # battery cable: hole in the room-side wall, funnel outside so that no edge rubs. A zip tie inside stops it from pulling out
-    r = CABLE_D / 2 + 0.3
-    sub.append(cyl_y(r, Y_IN1 - 1, BY1 + 1, CABLE_X, CABLE_Z))
-    sub.append(cq.Solid.makeCone(r, r + 1.2, 1.2, V(CABLE_X, BY1 - 1.2, CABLE_Z), V(0, 1, 0)))
 
     body = fuse(shell, *add)
     # opening in the top plate for roller, arm and motor
@@ -440,33 +458,78 @@ def make_panel_frame(drop=0.0):
     return cut(fuse(*parts), *sub)
 
 
+# ------------------------------------------------------------------ USB-C
+def oval_z(w, t, z0, z1):
+    """Flat oval of width w (X) and thickness t (Y), along Z."""
+    a = (w - t) / 2
+    return fuse(box(-a, a, -t / 2, t / 2, z0, z1), cyl_z(t / 2, z0, z1, -a, 0), cyl_z(t / 2, z0, z1, a, 0))
+
+
+def z_to_y(shape):
+    """Turns +Z to +Y and +Y to -Z."""
+    return shape.rotate(V(0, 0, 0), V(1, 0, 0), -90)
+
+
+def usb_opening(y0, y1):
+    """Opening for the plug body in the robot's wall."""
+    return z_to_y(oval_z(USB_BODY_W + 2 * USB_GAP, USB_BODY_T + 2 * USB_GAP, y0, y1)).translate(V(USB_X, 0, USB_Z))
+
+
+def usb_on_board(w, length, mouth):
+    """Board with a USB-C socket. Local frame: the plug comes from +Z, the front edge of the board is z = 0, the board lies at -Y."""
+    y1 = -USB_SHELL_T / 2
+    shell = cut(oval_z(USB_SHELL_W, USB_SHELL_T, mouth - USB_SHELL_L, mouth), oval_z(USB_SHELL_W - 0.6, USB_SHELL_T - 0.6, mouth - USB_SHELL_L + 0.5, mouth + 1))
+    return fuse(box(-w / 2, w / 2, y1 - PCB_T, y1, -length, 0), shell)
+
+
+def usb_plug():
+    """Largest plug body that is allowed, with a piece of cable. Local frame: z = 0 on the mouth of the socket."""
+    return fuse(oval_z(8.25, 2.4, -6.6, 0.1), oval_z(USB_BODY_W, USB_BODY_T, 0, 20), cyl_z(CABLE_D / 2, 20, 36, 0, 0))
+
+
 # ------------------------------------------------------------------ battery box
-def rounded_square(w, r, z0, z1):
-    return cq.Workplane("XY").workplane(offset=z0).rect(w, w).extrude(z1 - z0).edges("|Z").fillet(r).val()
+def rounded_box(z0, z1):
+    return cq.Workplane("XY").workplane(offset=z0).rect(POD_W, POD_D).extrude(z1 - z0).edges("|Z").fillet(POD_R).val()
+
+
+def pod_screws():
+    return [(s * POD_SCREW_X, -s * POD_SCREW_Y) for s in (-1, 1)]
 
 
 def make_battery_box():
-    """Tube for the cell, open at the top. The round rail on its back is as thick as the cable, so the same clips fit both."""
-    rail_y, rail_r = -(POD_W / 2 + RAIL_OFF), CABLE_D / 2
-    add = [box(-1.2, 1.2, rail_y, -POD_W / 2 + 0.5, 0, POD_H), cyl_z(rail_r, 0, POD_H, 0, rail_y)]
+    """Cell below, charger board above it in two grooves, open at the top. The round rail on its back is as thick as the cable, so the same clips fit both."""
+    rail_y, rail_r = -(POD_D / 2 + RAIL_OFF), CABLE_D / 2
+    z_cell = POD_FLOOR + POD_CELL_ROOM
+    add = [box(-1.2, 1.2, rail_y, -POD_D / 2 + 0.5, 0, POD_H), cyl_z(rail_r, 0, POD_H, 0, rail_y)]
     gap = FABRIC_T + 0.5
     for z in CLIP_ZONES:                    # each clip sits between two collars, so the box cannot slide down; the fabric dips in through the gaps
         for z1 in (z - gap, z + CLIP_W + gap + 2.8):
             add.append(cq.Solid.makeCone(rail_r, rail_r + 2.0, 2.0, V(0, rail_y, z1 - 2.8), V(0, 0, 1)))    # 45 degrees: no support
             add.append(cyl_z(rail_r + 2.0, z1 - 0.8, z1, 0, rail_y))
-    ntc = box(0, POD_BORE / 2 + 3.0, -2.0, 2.0, POD_FLOOR + 20, POD_H + 1).rotate(V(0, 0, 0), V(0, 0, 1), 45)    # channel for the NTC and its wires
-    sub = [cyl_z(POD_BORE / 2, POD_FLOOR, POD_H + 1, 0, 0), ntc,
-           cyl_z(2.0, -1, POD_FLOOR + 1, 0, 0)]                                                            # lets gas out, and pushes the cell out
-    sub += [cyl_z(1.35, POD_H - 10, POD_H + 1, s * POD_SCREW, -s * POD_SCREW) for s in (-1, 1)]
-    return cut(fuse(rounded_square(POD_W, POD_R, 0, POD_H), *add), *sub)
+    shell = cut(rounded_box(0, POD_H), box(-POD_IN_X, POD_IN_X, -POD_IN_Y, POD_IN_Y, z_cell, POD_H + 1),
+                cyl_z(POD_BORE / 2, POD_FLOOR, z_cell + 1, 0, 0),
+                box(-POD_SIDE_X, POD_SIDE_X, -POD_SIDE_Y, POD_SIDE_Y, POD_FLOOR, z_cell + 1),
+                cyl_z(2.0, -1, POD_FLOOR + 1, 0, 0))                                                        # lets gas out, and pushes the cell out
+    y_pcb1 = -USB_SHELL_T / 2                                                                               # front of the board
+    y_pcb0, reach = y_pcb1 - PCB_T, CHG_L / 2 - CHG_GRIP
+    for s in (-1, 1):
+        for y0, y1 in ((y_pcb0 - 1.8, y_pcb0 - 0.15), (y_pcb1 + 0.15, y_pcb1 + 1.8)):                       # groove
+            xa, xb = sorted((s * reach, s * (POD_IN_X + 0.5)))
+            add.append(box(xa, xb, y0, y1, z_cell - 1, POD_H))
+        add.append(prism_y([(s * (POD_IN_X + 0.5), CHG_Z), (s * 12.6, CHG_Z), (s * 12.6, CHG_Z - 0.8), (s * reach, CHG_Z - 3.5), (s * (POD_IN_X + 0.5), CHG_Z - 3.5)],
+                           y_pcb0 - 1.8, y_pcb1 + 1.8))                                                     # the board stands on this
+    sub = []
+    for x, y in pod_screws():
+        add.append(cyl_z(3.2, z_cell - 1, POD_H, x, y))
+        sub.append(cyl_z(1.35, POD_H - 10, POD_H + 1, x, y))
+    return cut(fuse(shell, *add), *sub)
 
 
 def make_battery_cap():
-    """Local frame: z = 0 on the rim of the box. A zip tie on the cable below the cap holds the cable."""
-    plate = cq.Workplane(obj=rounded_square(POD_W, POD_R, 0, CAP_T)).faces(">Z").edges().chamfer(0.8).val()
-    cap = fuse(plate, cyl_z(POD_BORE / 2 - 0.2, -CAP_T, 0, 0, 0))
-    return cut(cap, cyl_z(CABLE_D / 2 + 0.3, -CAP_T - 1, CAP_T + 1, 0, 0),
-               *[cyl_z(1.7, -1, CAP_T + 1, s * POD_SCREW, -s * POD_SCREW) for s in (-1, 1)])
+    """Local frame: z = 0 on the rim of the box. It holds the charger board down, so a pull on the plug goes into the two screws."""
+    plate = cq.Workplane(obj=rounded_box(0, CAP_T)).faces(">Z").edges().chamfer(0.8).val()
+    return cut(plate, oval_z(USB_BODY_W + 2 * USB_GAP, USB_BODY_T + 2 * USB_GAP, -1, CAP_T + 1),
+               *[cyl_z(1.7, -1, CAP_T + 1, x, y) for x, y in pod_screws()])
 
 
 def make_clip():
@@ -481,29 +544,31 @@ def make_clip():
     return fuse(cut(ring, cq.Solid.extrudeLinear(wedge, V(0, 0, CLIP_W + 2))), *ends)
 
 
-def zip_tie():
-    """Closed around the battery cable. Local frame: cable along Z, tie from z = 0 to 3, its head towards +X."""
-    r = CABLE_D / 2
-    return cut(fuse(cyl_z(r + 1.3, 0, 3.0, 0, 0), box(r + 0.1, r + 4.7, -2.3, 2.3, -0.3, 3.3)), cyl_z(r, -1, 4, 0, 0))
+def make_charger_board():
+    """Adafruit #6091, standing upright in the battery box."""
+    top = CHG_Z + CHG_W
+    d, w, z0, z1 = CHG_JST
+    y1 = -USB_SHELL_T / 2
+    jst = [box(s * d - w / 2, s * d + w / 2, y1 - 0.1, y1 - PCB_T + CHG_T, CHG_Z + z0, CHG_Z + z1) for s in (-1, 1)]
+    return fuse(usb_on_board(CHG_L, CHG_W, CHG_MOUTH).translate(V(0, 0, top)), *jst)
 
 
 def pod_parts():
     """The battery box with everything in it, in its own frame."""
-    rail_y, top = -(POD_W / 2 + RAIL_OFF), POD_H + CAP_T
+    rail_y, top = -(POD_D / 2 + RAIL_OFF), POD_H + CAP_T
     parts = {
         "battery_box": make_battery_box(), "battery_cap": make_battery_cap().translate(V(0, 0, POD_H)),
         "cell": cyl_z(CELL_D / 2, POD_FLOOR + 0.5, POD_FLOOR + 0.5 + CELL_L, 0, 0),
-        "ntc": box(8.0, 11.6, -1.6, 1.6, 40, 45).rotate(V(0, 0, 0), V(0, 0, 1), 45).cut(cyl_z(CELL_D / 2, 39, 46, 0, 0)),
-        "fuse": cyl_z(FUSE_D / 2, POD_H - 20, POD_H - 20 + FUSE_L, 6.0, 0),
-        "cable_pod": cyl_z(CABLE_D / 2, POD_H - 9, top + 32, 0, 0),
-        "tie_pod": zip_tie().translate(V(0, 0, POD_H - CAP_T - 3.5)),
-        "plug": box(-PLUG_W / 2, PLUG_W / 2, -PLUG_T / 2, PLUG_T / 2, top + 32, top + 32 + PLUG_L),
+        "ntc": box(-12.6, -8.0, -1.9, 1.9, 40, 44).cut(cyl_z(CELL_D / 2 + 0.1, 39, 45, 0, 0)),
+        "fuse": cyl_z(FUSE_D / 2, 52, 52 + FUSE_L, 12.0, 0),
+        "switch": box(10.4, 10.4 + SW_T, -SW_W / 2, SW_W / 2, 30, 30 + SW_L),
+        "charger": make_charger_board(),
+        "plug_pod": usb_plug().translate(V(0, 0, CHG_Z + CHG_W + CHG_MOUTH + 0.05)),
     }
     for i, z in enumerate(CLIP_ZONES):
         parts[f"clip_{i + 1}"] = make_clip().translate(V(0, rail_y, z))
-    for i, s in enumerate((-1, 1)):
-        parts[f"cap_screw_{i + 1}"] = fuse(cyl_z(1.5, top - 12, top, s * POD_SCREW, -s * POD_SCREW),
-                                           cyl_z(2.8, top, top + 2, s * POD_SCREW, -s * POD_SCREW))
+    for i, (x, y) in enumerate(pod_screws()):
+        parts[f"cap_screw_{i + 1}"] = fuse(cyl_z(1.5, top - 12, top, x, y), cyl_z(2.8, top, top + 2, x, y))
     return parts
 
 
@@ -511,13 +576,11 @@ def pod_parts():
 def ref_parts():
     y0 = CHEEK_A[1]
     refs = {
-        "cable": cyl_y(CABLE_D / 2, 38.0, BY1 + 14.0, CABLE_X, CABLE_Z),       # the jacket ends inside, behind the zip tie
-        # behind the wall there is room for the head of the zip tie only towards the cover
-        "tie_wall": zip_tie().rotate(V(0, 0, 0), V(0, 1, 0), 90).rotate(V(0, 0, 0), V(0, 0, 1), 90).translate(V(CABLE_X, Y_IN1 - 3.5, CABLE_Z)),
-        "charger": box(CHG_CX - CHG_L / 2, CHG_CX + CHG_L / 2, CHG_CY - CHG_W / 2, CHG_CY + CHG_W / 2,
-                       Z_IN_TOP - 4.0 - CHG_T, Z_IN_TOP - 4.0),
+        "usb_board": z_to_y(usb_on_board(USB_L, USB_W, 0)).translate(V(USB_X, Y_IN1 - 0.05, USB_Z)),
+        "usb_plug": z_to_y(usb_plug()).translate(V(USB_X, Y_IN1, USB_Z)),
+        "power_board": box(PWR_X, PWR_X + PWR_L, PWR_Y, PWR_Y + PWR_W, Z_IN_TOP - PWR_T, Z_IN_TOP),
         "xiao": box(XIAO_X, XIAO_X + 4.4, XIAO_Y0, XIAO_Y0 + XIAO_W, Z_FLOOR + 0.2, Z_FLOOR + 0.2 + XIAO_L),
-        "driver": box(26, 26 + DRV_L, 30, 30 + DRV_W, Z_IN_TOP - 3.0, Z_IN_TOP),
+        "driver": box(DRV_X, DRV_X + DRV_L, DRV_Y, DRV_Y + DRV_W, Z_IN_TOP - 3.0, Z_IN_TOP),
         "panel": box(-PANEL_L / 2, PANEL_L / 2, BY0 - PANEL_GAP - 1.6 - PANEL_T, BY0 - PANEL_GAP - 1.6,
                      Z_TOP - 1.0 - 2.3 - PANEL_H, Z_TOP - 1.0 - 2.3),
         "bearing_roller": cut(cyl_y(BRG_OD / 2, CHEEK_B[0], CHEEK_B[0] + BRG_W, 0, 0),
@@ -580,7 +643,7 @@ class Build:
             parts[f"cup_{i + 1}"] = self.cup.translate(V(SPRING_X, sy * SPRING_Y, CUP_SEAT_Z - 6.0))
         for i, s in enumerate(make_springs(rz)):
             parts[f"spring_{i + 1}"] = s
-        for k in ("cable", "tie_wall", "charger", "xiao", "driver", "panel"):
+        for k in ("usb_board", "usb_plug", "power_board", "xiao", "driver", "panel"):
             parts[k] = self.refs[k]
         info = {"rod": d, "yoke": size, "hole": hole, "roller_deflection": round(rz, 2),
                 "rod_centre_z": round(z_rod, 2), "axle_z": round(z_axle, 2),
@@ -618,13 +681,14 @@ class Build:
             clash(y, "cover")
         clash("spool_1", "yoke_1")
         clash("spool_1", "body")
-        for inner in ("cable", "tie_wall", "charger", "xiao", "driver"):
+        for inner in ("usb_board", "usb_plug", "power_board", "xiao", "driver"):
             clash(inner, "body")
             clash(inner, "cover")
             clash(inner, "arm")
         for other in ("motor", "driver", "xiao"):
-            clash("cable", other)
-            clash("tie_wall", other)
+            clash("usb_board", other)
+            clash("power_board", other)
+        clash("usb_board", "usb_plug")
         clash("panel", "panel_frame")
         clash("panel_frame", "body")
         clash("cup_1", "cover")
@@ -632,7 +696,7 @@ class Build:
         for rz in (TRAVEL_DOWN, 0.0, TRAVEL_UP):
             moving = fuse(place_arm(self.arm, rz), place_arm(self.motor, rz), place_arm(self.roller, rz),
                           place_arm(self.orings[0], rz), place_arm(self.orings[1], rz))
-            for fixed in ("body", "cover", "cable", "tie_wall", "charger", "xiao", "driver"):
+            for fixed in ("body", "cover", "usb_board", "power_board", "xiao", "driver"):
                 clash(f"arm set at {rz:+.0f}", fixed, pa=moving, pb=parts[fixed])
         return rows, ok, info
 
@@ -640,7 +704,7 @@ class Build:
         """Every pair of parts in the battery box, and the room that the clips leave for the fabric. Returns (rows, ok)."""
         rows, ok, p = [], True, self.pod
         names = list(p)
-        screwed = {("battery_box", f"cap_screw_{i}") for i in (1, 2)} | {("cable_pod", "plug")}      # threads cut into the pilot hole; soldered
+        screwed = {("battery_box", f"cap_screw_{i}") for i in (1, 2)}       # threads cut into the pilot hole
         for i, a in enumerate(names):
             for b in names[i + 1:]:
                 if (a, b) in screwed:
@@ -648,12 +712,13 @@ class Build:
                 v = p[a].intersect(p[b]).Volume()
                 ok = ok and v <= 0.02
                 rows.append((f"{a} / {b}", f"{v:.3f} mm3", "ok" if v <= 0.02 else "CLASH"))
-        rail = cyl_z(CABLE_D / 2, 0, POD_H, 0, -(POD_W / 2 + RAIL_OFF))
-        case = rounded_square(POD_W, POD_R, 0, POD_H)
+        rail = cyl_z(CABLE_D / 2, 0, POD_H, 0, -(POD_D / 2 + RAIL_OFF))
+        case = rounded_box(0, POD_H)
         for what, gap, low, high in (
                 ("clip to rail: fabric pinched by 0.1 mm", p["clip_1"].distance(rail), FABRIC_T - 0.15, FABRIC_T - 0.05),
                 ("clip to box: fabric passes", p["clip_1"].distance(case), FABRIC_T + 0.5, 99.0),
-                ("cell to box wall", (POD_BORE - CELL_D) / 2, 0.3, 1.0)):
+                ("cell to box wall", (POD_BORE - CELL_D) / 2, 0.3, 1.0),
+                ("charger board up and down between ledge and cap", POD_H - CHG_Z - CHG_W, 0.05, 0.4)):
             good = low <= gap <= high
             ok = ok and good
             rows.append((what, f"{gap:.2f} mm", "ok" if good else "WRONG GAP"))
@@ -690,8 +755,8 @@ def export_all(b: Build, rods, drop):
               "cell": (0.20, 0.55, 0.85), "charger": (0.10, 0.45, 0.25), "xiao": (0.10, 0.45, 0.25),
               "driver": (0.10, 0.45, 0.25), "panel": (0.08, 0.10, 0.30), "panel_frame": (0.80, 0.80, 0.78),
               "cup": (0.95, 0.60, 0.15), "spring": (0.70, 0.70, 0.72), "bearing": (0.70, 0.70, 0.72),
-              "battery": (0.92, 0.92, 0.90), "clip": (0.95, 0.60, 0.15), "cable": (0.85, 0.85, 0.85), "plug": (0.10, 0.10, 0.10),
-              "ntc": (0.10, 0.10, 0.10), "tie": (0.10, 0.10, 0.10), "fuse": (0.10, 0.45, 0.25), "cap_screw": (0.70, 0.70, 0.72)}
+              "battery": (0.92, 0.92, 0.90), "clip": (0.95, 0.60, 0.15), "usb_board": (0.10, 0.45, 0.25), "power_board": (0.10, 0.45, 0.25), "switch": (0.75, 0.20, 0.15),
+              "usb_plug": (0.15, 0.15, 0.16), "plug": (0.15, 0.15, 0.16), "ntc": (0.10, 0.10, 0.10), "fuse": (0.10, 0.45, 0.25), "cap_screw": (0.70, 0.70, 0.72)}
 
     def assembly(name, parts):
         assy = cq.Assembly(name=name)
@@ -711,7 +776,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--rod", type=float, action="append", help="extra rod diameter to check and export (mm)")
     ap.add_argument("--panel-drop", type=float, default=0.0, help="lower the solar panel by this much (0-20 mm)")
-    ap.add_argument("--cable", type=float, default=CABLE_D, help="outside diameter of the battery cable (mm)")
+    ap.add_argument("--cable", type=float, default=CABLE_D, help="outside diameter of the USB-C cable (mm)")
     ap.add_argument("--fabric", type=float, default=FABRIC_T, help="thickness of the curtain fabric (mm)")
     ap.add_argument("--check-only", action="store_true")
     args = ap.parse_args()

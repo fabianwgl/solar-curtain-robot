@@ -42,7 +42,10 @@ I_SLEEP_UA = {
     "XIAO ESP32C6 deep sleep (3.8 V on BAT pads) [DS]": 15.0,
     "bq25185 battery quiescent IQ_BAT typ [DS]": 4.0,
     "cell protection circuit (PCM) [EST]": 4.0,
-    "battery divider 2 x 2.2 Mohm at 3.7 V": 3.7 / 4.4,
+    "bq25185 input: the box feeds its own USB-C socket, which is also the charger's input [DS]": 30.0,
+    "MAX40200 in the box, passing current [DS]": 7.0,
+    "MAX40200 in the robot, blocking (1.2 + 0.55) [DS]": 1.75,
+    "voltage divider 2 x 2.2 Mohm at 3.7 V": 3.7 / 4.4,
     "DRV8838 sleep (logic supply off) [DS]": 0.03,
 }
 PWR_LED_MA = (3.7 - 2.1) / 1.0   # green PWR LED on the charger board: SYS -> LED -> 1 k -> GND (schematic). Vf 2.1 V [EST]
@@ -69,29 +72,57 @@ PVGIS = {
 # charger NTC input (bq25185 TS/MR)
 I_TS_UA = 38.0              # [DS] ITSMR typ
 V_HOT, V_COLD = 0.115, 1.0075   # [DS] typ trip voltages
-NTC_R25, NTC_B = 10_000.0, 3435.0   # [DS] the NTC the chip is built for
+I_TS_RANGE, V_HOT_RANGE = (36.5, 39.5), (0.105, 0.125)   # [DS] min, max
+NTC_R25, NTC_TOL = 6800.0, 0.03     # [DS] Vishay NTCLE100E3682HB0: 6.8 k, 3 %
+NTC_ABCD = (-14.6337, 4791.842, -115334.0, -3.730535e6)     # [DS] its curve: R/R25 = exp(A + B/T + C/T2 + D/T3)
+STD_R25, STD_B = 10_000.0, 3435.0   # [DS] the NTC the chip is built for
 CELL_CHARGE_C = (0, 45)     # [DS] Samsung INR18650-35E: charge 0 to 45 C (typical Li-ion limit)
 V_BUTTON = 0.090            # [DS] below this the charger takes the pin for a pressed off-button
 
-# battery box: the cell hangs on a cable on the room side of the curtain
+# USB-C link: panel -> 5 V regulator -> one-way switch -> cable -> charger in the battery box; back: charger -> one-way switch -> cable -> robot
+V_REG, V_REG_DROP = 5.0, 0.33       # [DS] MCP1702-5002E: output, and what it needs on top at 250 mA (typ)
+V_USB_MAX = 5.5                     # [DS] XIAO's 3.3 V converter (SGM6029) and USB itself
+R_SWITCH, V_SWITCH0 = 0.17, 0.012   # MAX40200 in SOT-23: 32 mV at 0.1 A, 97 mV at 0.5 A [DS] = 12 mV + 0.17 ohm
+V_DIODE = 0.35                      # [EST] MBRX120 Schottky between the charger board's USB-C socket and its chip
+V_INDPM = 0.33                      # [DS] the charger needs its input this far above the cell
+R_CABLE = 0.15                      # [DS] USB-C rule: at most 0.75 V lost there and back at the rated current. 5 A cable, worst case
+R_FUSE = 0.0295                     # [DS] Littelfuse PICO II, 3 A, cold
+R_BATFET = 0.115                    # [DS] bq25185 between battery and load output
+R_CELL = 0.11                       # [EST] cell, its protection circuit and leads
+V_LIMIT, V_ABORT, V_ESP_MIN = 3.55, 3.05, 3.0   # firmware: no move below this resting cell voltage; stops below this supply; controller's minimum [DS]
+V_CRUISE = 3.6                      # firmware: motor voltage
+
+# battery box: hangs on the cable on the room side of the curtain
+CABLES_M = (0.5, 1.0, 1.5)          # USB-C cables are sold in these lengths
 CABLE_MAX_M = 1.0
-FLOOR_M, SPARE_M = 1.6, 1.8 # the box must end this high above the floor; cable length = height of the rod minus SPARE_M
-BELOW_ROD_M, BELOW_CABLE_M = 0.030, 0.154   # cable hole under the rod's axis; plug, pigtail and box under the end of the cable
-R_CORE = 0.039              # [DS] ohm per m of one 0.5 mm2 core (LiYY 4 x 0.5). The 20 AWG cores of the USB cable have 0.034
-R_NTC_CORE = 0.237          # [DS] ohm per m of one 28 AWG core
-R_FUSE = 0.0295             # [DS] Littelfuse PICO II, 3 A, cold
-R_PLUG = 0.0012             # [DS] Amass XT30(2+2), one contact
-R_CELL = 0.11               # [EST] cell, its protection circuit and leads
-V_LIMIT_V1, V_LIMIT = 3.35, 3.45    # firmware: no move below this resting voltage (v1: cell inside the robot; now)
-BOX_G = {"cell": 48, "printed box and cap": 30, "1 m of cable": 38, "plug, fuse, screws, 8 clips": 8}     # [EST]
-BOX_DEPTH, BOX_OFF = 24.0, 5.0      # mm: depth of the box, and its distance from the fabric (cad/curtain_robot.py)
-CLIP_RI, CLIP_T, CLIP_W, CLIP_ARM, WRAPPED_R = 2.95, 1.3, 12.0, 120.0, 3.05     # mm, deg: clip, and cable + fabric (same file)
+FLOOR_M, SPARE_M = 1.6, 1.75        # the box must end this high above the floor; cable length = height of the rod minus SPARE_M
+OVER_HEM_M, BOX_H_M, BELOW_ROD_M = 0.040, 0.111, 0.030   # cable used between the wall socket and the fabric; box; socket under the rod's axis
+PULL_USB_N = 6.0                    # [DS] USB-C plugs must hold at least this, also after 10 000 cycles
+BOX_G = {"cell": 48, "printed box and cap": 49, "charger board": 7, "1 m of cable": 30, "fuse, screws, 8 clips": 8}     # [EST]
+BOX_W, BOX_DEPTH, BOX_H, BOX_OFF = 38.0, 24.0, 110.6, 4.5   # mm: the box, and its distance from the fabric (cad/curtain_robot.py)
+CLIP_RI, CLIP_T, CLIP_W, CLIP_ARM, WRAPPED_R = 2.30, 1.1, 12.0, 120.0, 2.40     # mm, deg: clip, and cable + fabric (same file)
 MU_CLIP = 0.3               # [EST] printed clip on fabric
 PETG_E, PETG_YIELD = 1700.0, 3.5    # [DS] Prusament PETG V0: MPa, % stretch at yield
 
 
-def ntc_temp(r, r25=NTC_R25, b=NTC_B):
-    return 1.0 / (1.0 / 298.15 + math.log(r / r25) / b) - 273.15
+def ntc_temp(r, r25=NTC_R25):
+    """Temperature at which the NTC has r ohm (its curve falls all the way)."""
+    a, b, c, d = NTC_ABCD
+    lo, hi = -40.0, 125.0
+    while hi - lo > 1e-4:
+        t = (lo + hi) / 2
+        k = t + 273.15
+        lo, hi = (t, hi) if r25 * math.exp(a + b / k + c / k ** 2 + d / k ** 3) > r else (lo, t)
+    return lo
+
+
+def rail(cell, load):
+    """Supply at the robot when the motor's current is load(supply): back through fuse, charger, one-way switch and cable."""
+    r_chain = R_CELL + R_FUSE + R_BATFET + R_SWITCH + R_CABLE
+    v = cell
+    for _ in range(60):
+        v = cell - V_SWITCH0 - (load(v) + MOVE_MCU_MA / 1000) * r_chain
+    return v
 
 
 def roller_geometry(rod_d):
@@ -150,27 +181,30 @@ def main():
 
     # ---- motor
     p("## 3. Motor operating point\n")
-    p("Pololu 298:1 HPCB 6 V, fed from the cell (no boost). Linear motor model scaled from the 6 V datasheet numbers [EST].\n")
+    p(f"Pololu 298:1 HPCB 6 V, fed from the cell through the USB-C cable (no boost), at most {V_CRUISE} V on the motor. Linear motor model scaled from the 6 V datasheet numbers [EST].\n")
     _, r_eff, _ = geo[25]
     r_m = r_eff / 1000.0
-    p("| Cell voltage | Load | Torque | % of stall | Speed | Current | Time for 1 m |")
-    p("|---|---|---|---|---|---|---|")
+    p("| Cell voltage | Load | Supply at the robot | Torque | % of stall | Speed | Current | Time for 1 m |")
+    p("|---|---|---|---|---|---|---|---|")
     move_mah = None
-    for v in (3.3, 3.7, 4.2):
+    rails = {}
+    for v in (V_LIMIT, 3.7, 4.2):
         for label, f in (("worst case", f_typ), ("design", f_design)):
             t = f * r_m
-            rpm, amps, frac, t_stall = motor_point(v, t)
+            supply = rail(v, lambda u: motor_point(min(u, V_CRUISE), t)[1])
+            rails[v, label] = supply
+            rpm, amps, frac, t_stall = motor_point(min(supply, V_CRUISE), t)
             speed = 2 * math.pi * r_m * rpm / 60.0
             secs = TRAVEL_M / speed
-            p(f"| {v} V | {label} {f:.1f} N | {t / KGCM:.2f} kg cm | {frac * 100:.0f} % | {speed * 1000:.0f} mm/s | {amps:.2f} A | {secs:.0f} s |")
+            p(f"| {v} V | {label} {f:.1f} N | {supply:.2f} V | {t / KGCM:.2f} kg cm | {frac * 100:.0f} % | {speed * 1000:.0f} mm/s | {amps:.2f} A | {secs:.0f} s |")
             if v == 3.7 and label == "worst case":
                 move_mah = (amps * 1000 + MOVE_MCU_MA) * secs / 3600.0
                 move_secs = secs
     t_lim_force = T_LIMIT_KGCM * KGCM / r_m
-    t_stall_42 = T_STALL_NOM_KGCM * 4.2 / V_NOM
-    p(f"\n- Gearbox torque limit {T_LIMIT_KGCM} kg cm [DS] = {t_lim_force:.0f} N at the rod. Stall torque at 4.2 V is {t_stall_42:.1f} kg cm [EST], above that limit: firmware must stop a stall fast (it does, in 0.3 s).")
-    p(f"- Stall current at 4.2 V: {I_STALL_NOM_A * 4.2 / V_NOM:.2f} A [EST]. Driver DRV8838 carrier: 1.7 A continuous [DS]. Charger battery path: 3.13 A limit [DS].")
-    p("- Pololu advises 25 % of stall or less for continuous use [DS]. Here the load is higher but runs about 40 s per day.\n")
+    t_stall_max = T_STALL_NOM_KGCM * V_CRUISE / V_NOM
+    p(f"\n- Gearbox torque limit {T_LIMIT_KGCM} kg cm [DS] = {t_lim_force:.0f} N at the rod. Stall torque at {V_CRUISE} V is {t_stall_max:.1f} kg cm [EST], just above that limit: the firmware stops a stall in 0.3 s.")
+    p(f"- Stall current at {V_CRUISE} V: {I_STALL_NOM_A * V_CRUISE / V_NOM:.2f} A [EST]. One-way switch MAX40200: 1.0 A continuous [DS]. Driver DRV8838 carrier: 1.7 A continuous [DS]. Charger battery path: 3.13 A limit [DS].")
+    p("- Pololu advises 25 % of stall or less for continuous use [DS]. Here the load is higher but runs under a minute per day.\n")
 
     # ---- energy
     p("## 4. Daily energy budget\n")
@@ -212,49 +246,60 @@ def main():
         i = min(range(12), key=lambda k: q[k])
         j = max(range(12), key=lambda k: q[k])
         p(f"| {face} | {months[i]} | {h[i]:.1f} kWh/m2/day | {q[i]:.0f} mAh | x{q[i] / need:.1f} | {q[j]:.0f} mAh ({months[j]}) |")
-    p("\nNorth-facing or heavily shaded windows do not cover a 5 min poll in winter: poll slower, or charge by USB now and then.\n")
+    p("\nNorth-facing or heavily shaded windows do not cover a 5 min poll in winter: poll slower, or charge the box by USB now and then.\n")
 
     # ---- charge temperature
     p("## 6. Charging temperature\n")
     r_hot = V_HOT / (I_TS_UA * 1e-6)
     r_cold = V_COLD / (I_TS_UA * 1e-6)
     t_hot, t_cold = ntc_temp(r_hot), ntc_temp(r_cold)
+    t_low = ntc_temp(V_HOT_RANGE[1] / (I_TS_RANGE[0] * 1e-6), NTC_R25 * (1 - NTC_TOL))
+    t_high = ntc_temp(V_HOT_RANGE[0] / (I_TS_RANGE[1] * 1e-6), NTC_R25 * (1 + NTC_TOL))
+    t_std = 1.0 / (1.0 / 298.15 + math.log(r_hot / STD_R25) / STD_B) - 273.15
     p(f"- Cell limit while charging: {CELL_CHARGE_C[0]} to {CELL_CHARGE_C[1]} C [DS].")
-    p(f"- bq25185 with its standard 10 k / B3435 NTC: bias {I_TS_UA:.0f} uA, trips at {V_HOT} V and {V_COLD} V [DS]")
-    p(f"  = {r_hot / 1000:.2f} k and {r_cold / 1000:.1f} k = charging stops above **{t_hot:.0f} C** and below **{t_cold:.0f} C** (calculated).")
-    p(f"- Gap: hardware allows charging between {CELL_CHARGE_C[1]} and {t_hot:.0f} C. Firmware closes it: every 5 min or less it reads the same NTC on the cell and pulls the charger's /CE pin high at {CELL_CHARGE_C[1]} C and above. Not tested on hardware; the chip's reading error is worth about +-2 C here [EST].")
-    t_button = ntc_temp(V_BUTTON / (I_TS_UA * 1e-6))
-    r25, b, rs = 6800.0, 4200.0, 220.0
-    t_swap = 1.0 / (1.0 / 298.15 + math.log((V_BUTTON / (I_TS_UA * 1e-6) - rs) / r25) / b) - 273.15
-    p(f"- An NTC that makes the charger itself stop at 45 C (6.8 k / B4200 plus {rs:.0f} ohm) is no longer planned: from {t_swap:.0f} C its voltage is below {V_BUTTON * 1000:.0f} mV, which the charger takes for a pressed off-button [DS]. The standard NTC gets there at {t_button:.0f} C.\n")
+    p(f"- The charger itself stops charging, with no firmware in between. It feeds the NTC {I_TS_UA:.0f} uA and stops at {V_HOT} V and {V_COLD} V [DS] = {r_hot / 1000:.2f} k and {r_cold / 1000:.1f} k.")
+    p(f"- With the 10 k / B3435 NTC it is made for, that would be {t_std:.0f} C: too hot for the cell. With a **6.8 k / B3977 NTC** it is **{t_hot:.0f} C** and {t_cold:.0f} C (calculated).")
+    p(f"- Worst case of all tolerances together: it stops somewhere between {t_low:.0f} and {t_high:.0f} C.")
+    p(f"- A broken NTC wire reads as very cold: charging stops. A shorted one, or a cell above about {ntc_temp(V_BUTTON / (I_TS_UA * 1e-6)):.0f} C, reads below {V_BUTTON * 1000:.0f} mV, which the charger takes for a pressed off-button [DS]: when the sun goes, the box switches off until the next sun or USB charger.")
+    p("- Not covered: an NTC that comes off the cell.\n")
 
     # ---- battery box
-    p("## 7. Battery box and cable\n")
-    p("Only the cell has the 45 C limit, so only the cell leaves the robot: it hangs in a box on the room side of the curtain, in its shade.\n")
-    r_extra = 2 * CABLE_MAX_M * R_CORE + 2 * R_PLUG + R_FUSE
-    p(f"Loss, there and back, with {CABLE_MAX_M:.0f} m of cable: two 0.5 mm2 cores {2000 * CABLE_MAX_M * R_CORE:.0f} mohm [DS], plug {2000 * R_PLUG:.1f} mohm [DS], fuse {1000 * R_FUSE:.1f} mohm [DS] = **{1000 * r_extra:.0f} mohm**.\n")
-    _, i_move, _, _ = motor_point(3.7, f_typ * r_m)
-    p("| When | Current | Voltage lost |")
-    p("|---|---|---|")
-    for what, amps in (("Moving, worst-case load", i_move), ("Stalled, full cell", I_STALL_NOM_A * 4.2 / V_NOM), ("Charging in full sun", PANEL_IMP_MA / 1000)):
-        p(f"| {what} | {amps:.2f} A | {amps * r_extra * 1000:.0f} mV |")
-    def sag(v, r):
-        return v - (I_STALL_NOM_A * v / V_NOM + MOVE_MCU_MA / 1000) * (R_CELL + r)
-    p(f"\n- Lowest voltage at which the firmware still moves: {V_LIMIT} V instead of {V_LIMIT_V1} V. A stall then pulls the charger's battery pin down to {sag(V_LIMIT, r_extra):.2f} V, as before the cable ({sag(V_LIMIT_V1, 0):.2f} V) [EST]. The firmware stops at 3.10 V, the charger cuts off at 3.0 V [DS].")
-    r45 = NTC_R25 * math.exp(NTC_B * (1 / 318.15 - 1 / 298.15))
-    slope = I_TS_UA * 1e-6 * r45 * NTC_B / 318.15 ** 2
-    p(f"- The NTC has two thin wires of its own. On the battery's minus wire the charging current would make it read {PANEL_IMP_MA / 1000 * CABLE_MAX_M * R_CORE / slope:.0f} C too cold at 45 C. Its own wires add {2 * CABLE_MAX_M * R_NTC_CORE:.1f} ohm to {r45 / 1000:.1f} kohm: nothing.")
-    p("- Fuse 3 A: carries 3 A for at least 4 h, opens within 0.3 s at 8.25 A [DS]. It protects the cable, the cell's own circuit protects the cell.")
+    p("## 7. Battery box and USB-C cable\n")
+    p("The box holds the cell, the charger, the fuse and the NTC, and has one USB-C socket. The cable carries only plus and minus, so an ordinary USB-C cable fits, and whatever is plugged into the box meets a charger and never the bare cell.\n")
+    p("**In the sun** the robot feeds the cable:\n")
+    i_sun = PANEL_IMP_MA / 1000
+    v_link = V_REG - V_SWITCH0 - i_sun * R_SWITCH
+    v_in = v_link - i_sun * R_CABLE - V_DIODE
+    assert V_REG * 1.03 < V_USB_MAX and v_in > 4.2 + V_INDPM
+    p(f"- Regulator {V_REG:.1f} V [DS], one-way switch {1000 * (V_REG - v_link):.0f} mV, cable {1000 * i_sun * R_CABLE:.0f} mV, input diode of the charger board {V_DIODE} V [EST]: **{v_in:.2f} V** at the charger. A full cell needs {4.2 + V_INDPM:.2f} V [DS]: enough.")
+    p(f"- The panel must reach {V_REG + V_REG_DROP:.1f} V for that. With less sun the charger pulls everything down to {V_INDPM} V above the cell [DS]: at 3.7 V in the cell the panel works at about {3.7 + V_INDPM + V_DIODE + i_sun * R_CABLE + (V_REG - v_link) + V_REG_DROP:.1f} V.")
+    p(f"- Never more than {V_REG * 1.03:.2f} V on the cable (regulator +3 % [DS]): below the {V_USB_MAX} V of USB and of the controller's converter. The bare panel would give up to about 7 V.\n")
+    p("**Without sun** the box feeds the cable:\n")
+    p("| Part of the way | Resistance |")
+    p("|---|---|")
+    chain = {"Cell, its protection circuit, leads [EST]": R_CELL, "Fuse [DS]": R_FUSE, "Charger, battery to load [DS]": R_BATFET, "One-way switch [DS]": R_SWITCH, "USB-C cable for 5 A, there and back, worst case allowed [DS]": R_CABLE}
+    for k, v in chain.items():
+        p(f"| {k} | {1000 * v:.0f} mohm |")
+    p(f"| **Together** | **{1000 * sum(chain.values()):.0f} mohm**, plus {1000 * V_SWITCH0:.0f} mV |")
+    stall = rail(V_LIMIT, lambda u: I_STALL_NOM_A * min(u, V_CRUISE) / V_NOM)
+    assert stall > V_ESP_MIN and rails[V_LIMIT, "design"] > V_ABORT
+    p(f"\n- Lowest cell voltage at which the firmware still moves: **{V_LIMIT} V**. The robot then gets {rails[V_LIMIT, 'worst case']:.2f} V while moving and {stall:.2f} V in a stall [EST]. The controller needs {V_ESP_MIN:.1f} V [DS], and the firmware stops a move at {V_ABORT} V.")
+    p(f"- A cable for 3 A may lose 0.75 V at 3 A = 250 mohm [DS]: {(0.25 - R_CABLE) * 0.8 * 1000:.0f} mV more at 0.8 A. Take one marked 5 A or 100 W.")
+    p("- Why a one-way switch in the box: without it the 5 V from the robot would reach the cell past the charger. It blocks from the first microamps on: 1.2 uA at 0.1 V the wrong way [DS]. An ideal diode such as the LM66100 blocks only above about 0.5 A [DS], more than the panel gives.")
+    p("- Fuse 3 A: opens within 0.3 s at 8.25 A [DS]. It is for a short on the charger board. A short on the cable meets the charger's own 3.13 A limit [DS] first.")
     p(f"- Weight: {', '.join(f'{k} {v} g' for k, v in BOX_G.items())} = **{sum(BOX_G.values())} g** [EST].")
     # heat balance per area: back (fabric across an air gap), two sides (warm air rising along the curtain), front (room)
+    watts = i_sun * (v_in + V_DIODE - 3.7)      # what the charger turns into heat in full sun
     def box_c(room, fabric):
         h_back, h_free = 9.5, 9.0       # W/m2K, radiation + air [EST]
-        return (h_back * fabric + 2 * h_free * (room + 5) + h_free * room) / (h_back + 3 * h_free)
-    p(f"- Temperature [EST]: with 27 C in the room and the sunlit curtain at 45 C the box settles at about **{box_c(27, 45):.0f} C**; with 35 C and 55 C at about {box_c(35, 55):.0f} C. The NTC and the 45 C stop stay for days that are worse.")
+        back, front, sides = h_back * BOX_W, h_free * BOX_W, 2 * h_free * BOX_DEPTH
+        return (back * fabric + sides * (room + 5) + front * room + watts / BOX_H * 1e6) / (back + front + sides)
+    p(f"- Temperature [EST]: with 27 C in the room and the sunlit curtain at 45 C the box settles at about **{box_c(27, 45):.0f} C**; with 35 C and 55 C at about {box_c(35, 55):.0f} C. That includes {watts:.1f} W from the charger in full sun. On worse days the charger stops charging by itself (section 6).")
     p(f"- Shade: the box stands out {BOX_DEPTH + BOX_OFF:.0f} mm from the fabric. {(BOX_DEPTH + BOX_OFF) * math.tan(math.radians(60)):.0f} mm behind the curtain's edge the sun misses it up to 60 degrees from the side.")
-    ends_at = SPARE_M - BELOW_ROD_M - BELOW_CABLE_M
-    assert ends_at >= FLOOR_M
-    p(f"- Length: at most the rod's height above the floor minus {SPARE_M} m, and never more than {CABLE_MAX_M:.0f} m. The plug and the box add {BELOW_CABLE_M * 1000:.0f} mm below the cable, so the box ends {ends_at:.2f} m or more above the floor.")
+    p(f"- Holding: a USB-C plug must hold {PULL_USB_N:.0f} N even when worn [DS]. Box and contents weigh {(sum(BOX_G.values()) - BOX_G['1 m of cable']) / 1000 * G:.1f} N. Two clips on the box carry it too.")
+    ends_at = SPARE_M + OVER_HEM_M - BELOW_ROD_M - BOX_H_M
+    assert ends_at >= FLOOR_M and CABLE_MAX_M == 1.0
+    p(f"- Length: at most the rod's height above the floor minus {SPARE_M} m, and never more than {CABLE_MAX_M:.0f} m. The box then ends {ends_at:.2f} m or more above the floor. Ready cables: " + ", ".join(f"{c} m for a rod at {c + SPARE_M:.2f} m or higher" for c in CABLES_M if c <= CABLE_MAX_M) + ".")
     # clip: each arm is a curved beam, fixed at the back, pushed open at its end
     rm, arm = CLIP_RI + CLIP_T / 2, math.radians(CLIP_ARM)
     n = 2000

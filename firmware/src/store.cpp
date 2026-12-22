@@ -5,7 +5,7 @@
 namespace store {
 namespace {
 
-constexpr uint32_t MAGIC = 0xC0A7A101;
+constexpr uint32_t MAGIC = 0xC0A7A102;
 constexpr char NS[] = "curtain";
 RTC_DATA_ATTR Rtc g_rtc;
 Preferences g_prefs;

@@ -8,13 +8,13 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (
 const STEPS = [
   ['Build the drive unit', 'Press the bearing into the arm and roll two O-rings onto the roller. Push the motor shaft into the roller, then fix it with a zip tie and one M3 x 12 screw.'],
   ['Hang it in the body', 'The body lies upside down. The arm drops into two saddles and swings freely there.'],
-  ['Fit the electronics', 'Charger on four posts, then the motor driver, the controller board and the battery cable. A zip tie behind the wall keeps the cable from pulling out.'],
+  ['Fit the electronics', 'A small board with the 5 V regulator, the motor driver and the controller board. Then the USB-C socket, on two M2.5 screws behind its opening in the wall.'],
   ['Close the cover', 'Two springs stand on cups in the cover and press on the arm. Six M3 x 12 screws close it, two M3 x 16 set the spring force.'],
   ['Turn it over, add the panel', 'The solar panel sits in a tray on the window side, held by two M3 x 12 screws.'],
   ['Build the two yokes', 'Each idler runs on two ball bearings. One 70 mm axle and two nuts hold it in the yoke.'],
   ['Put it on the rod', 'Hold the robot under the rod and drop both yokes over it, into the four sockets.'],
   ['Pin the yokes', 'Four M3 x 20 screws go through the holes that match the rod. Now the springs press the roller against it.'],
-  ['Add the battery box', 'Cell, fuse and temperature sensor go into the box, two M3 x 12 screws close it. Plug it in last. On the curtain the cable is longer, up to 1 m.'],
+  ['Add the battery box', 'Cell, fuse, one-way switch and temperature sensor go in first. The charger board slides into the grooves above them, its USB-C socket up. Two M3 x 12 screws close the cap. Then plug in the USB-C cable at both ends. On the curtain it is longer, up to 1 m.'],
 ], LAST = STEPS.length - 1;
 // node: [[start, end, from, to?], ...] in steps. Hidden before the first start.
 const b0 = [0, 0, 0], TRACK = {
@@ -22,18 +22,19 @@ const b0 = [0, 0, 0], TRACK = {
   rollerBearing: [[.05, .22, [0, -45, 0]]], oring1: [[.1, .28, [0, 34, 0]]], oring2: [[.16, .34, [0, -34, 0]]],
   roller: [[.1, .34, [0, 0, 48], [0, 0, 48]], [.36, .52, [0, 0, 48]]], motor: [[.5, .74, [0, 72, 0]]], tie: [[.74, .86, [0, 0, 34]]], rollerScrew: [[.8, .98, [0, -52, 0]]],
   body: [[1, 1.35, [0, 0, 130]]],
-  charger: [[2, 2.28, [0, 0, -90]]], driver: [[2.22, 2.48, [0, 0, -90]]], xiao: [[2.44, 2.7, [0, 0, -90]]], cable: [[2.68, 2.96, [0, 70, 0]]], plug1: [[2.68, 2.96, [0, 70, 0]]],
+  power: [[2, 2.28, [0, 0, -90]]], driver: [[2.22, 2.48, [0, 0, -90]]], xiao: [[2.44, 2.7, [0, 0, -90]]], usb: [[2.68, 2.96, [0, 0, -90]]],
+  cable: [[8.3, 8.46, [0, 60, 0]]], plug1: [[8.3, 8.46, [0, 60, 0]]], plug4: [[8.3, 8.46, [0, 60, 0]]],
   cover: [[3, 3.01, [0, 0, -105], [0, 0, -105]], [3.42, 3.76, [0, 0, -105]]],
   preload1: [[3.03, 3.18, [0, 0, -40]]], preload2: [[3.03, 3.18, [0, 0, -40]]], cup1: [[3.1, 3.25, [0, 0, 50]]], cup2: [[3.1, 3.25, [0, 0, 50]]],
   spring1: [[3.2, 3.38, [0, 0, 60]]], spring2: [[3.2, 3.38, [0, 0, 60]]],
   frame: [[4.3, 4.31, [0, -90, 0], [0, -90, 0]], [4.56, 4.78, [0, -90, 0]]], panel: [[4.34, 4.54, [0, -60, 0]]],
   panelScrew1: [[4.76, 4.96, [0, -70, 0]]], panelScrew2: [[4.78, 4.98, [0, -70, 0]]],
   rod: [[6, 6.42, [-460, 0, 0]]],
-  pod: [[8, 8.01, [-50, 70, -4], [-50, 70, -4]], [8.42, 8.54, [-50, 70, -4], [0, 0, -26]], [8.54, 8.63, [0, 0, -26]]], box: [[8, 8.01, b0]],
-  cap: [[8.15, 8.29, [0, 0, 90]]], plug2: [[8.15, 8.29, [0, 0, 90]]],
+  pod: [[8, 8.01, [-50, 70, -4], [-50, 70, -4]], [8.46, 8.57, [-50, 70, -4], [0, 0, -26]], [8.57, 8.65, [0, 0, -26]]], box: [[8, 8.01, b0]],
+  charger: [[8.13, 8.25, [0, 0, 70]]], cap: [[8.22, 8.33, [0, 0, 90]]],
 };
-for (const n of ['cell', 'ntc', 'fuse']) TRACK[n] = [[8.02, 8.17, [0, 0, 110]]];
-for (const n of [1, 2]) { TRACK['capScrew' + n] = [[8.25 + n * .02, 8.36 + n * .02, [0, 0, 50]]]; TRACK['clip' + n] = [[8.3, 8.42, [0, -44, 0]]]; }
+for (const n of ['cell', 'ntc', 'fuse', 'switch']) TRACK[n] = [[8.02, 8.16, [0, 0, 110]]];
+for (const n of [1, 2]) { TRACK['capScrew' + n] = [[8.29 + n * .02, 8.4 + n * .02, [0, 0, 50]]]; TRACK['clip' + n] = [[8.32, 8.44, [0, -44, 0]]]; }
 for (let i = 1; i <= 6; i++) TRACK['coverScrew' + i] = [[3.72 + i * .02, 3.86 + i * .02, [0, 0, -50]]];
 for (const n of [1, 2]) {
   const d = (n - 1) * .08;
@@ -55,27 +56,30 @@ const INFO = {
   spool: ['Idler', 'The V shape centres any round rod.', 'Ø 29 × 40 mm', 2],
   cup: ['Spring cup', 'Moves up when you turn the spring screw.', 'Ø 9 × 11 mm', 2],
   frame: ['Panel tray', 'Holds the solar panel, with an air gap to the body.', '135 × 65 × 9 mm', 1],
-  box: ['Battery box', 'Hangs on the room side of the curtain, in its shade. The round rail on its back takes two clips.', '24 × 34 × 99 mm', 1],
-  cap: ['Box cap', 'Closes the box with two M3 x 12 screws. The cable comes out in the middle.', '24 × 24 × 6 mm', 1],
-  clip: ['Clips', 'Pushed on from the window side, over the fabric. Two hold the box, the others hold the cable. No holes in the curtain.', 'Ø 8.5 × 12 mm', 8],
+  box: ['Battery box', 'Holds the cell and the charger. It hangs on the room side of the curtain, in its shade. The round rail on its back takes two clips.', '38 × 32 × 108 mm', 1],
+  cap: ['Box cap', 'Two M3 x 12 screws hold it, and it holds the charger board down. The USB-C plug goes in through the middle.', '38 × 24 × 3 mm', 1],
+  clip: ['Clips', 'Pushed on from the window side, over the fabric. Two hold the box, the others hold the cable. No holes in the curtain.', '7 × 5 × 12 mm', 8],
   motor: ['Motor with encoder', 'Pololu 298:1 micro gearmotor, 6 V. The encoder counts every turn, so no end switches are needed.', '10 × 12 × 32.5 mm', 'https://www.pololu.com/product/5199'],
   xiao: ['Controller', 'Seeed XIAO ESP32C6 with Wi-Fi and Bluetooth. 15 µA in deep sleep.', '21 × 17.8 mm', 'https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C6-p-5884.html'],
   driver: ['Motor driver', 'Pololu DRV8838 carrier, 1.7 A.', '12.7 × 10.2 mm', 'https://www.pololu.com/product/2990'],
-  charger: ['Solar charger', 'Adafruit bq25185. Runs the robot and charges the cell at the same time.', '32 × 25 mm', 'https://www.adafruit.com/product/6091'],
+  charger: ['Solar charger', 'Adafruit bq25185, in the battery box. Its USB-C socket is the socket of the box: whatever you plug in there meets the charger and never the bare cell.', '32 × 25 mm', 'https://www.adafruit.com/product/6091'],
   cell: ['Battery', 'One 18650 lithium cell with its own protection circuit. It must not charge above 45 °C, so it hangs in the shade and not in the robot. Never solder directly onto a cell.', 'Ø 18.4 × 69 mm', 'https://www.adafruit.com/product/1781'],
-  cable: ['Battery cable', 'Two thick wires for the power, two thin ones for the temperature sensor.', 'Ø 5.1 mm, up to 1 m', 'https://www.l-com.com/usb-usb-revision-20-compliant-bulk-cable-gray-100-ft-spool'],
-  plug: ['Plug', 'XT30(2+2), power and sensor in one plug. It comes apart when somebody pulls on the box.', '15.5 × 5.2 mm', 'https://www.lcsc.com/product-detail/C19268028.html'],
-  fuse: ['Fuse', '3 A, in the plus wire next to the cell. It protects the cable.', 'Ø 2.8 × 7.1 mm', 'https://www.littelfuse.com/products/fuses/axial-radial-thru-hole-fuses/pico-fuses/251/251003.aspx'],
-  ntc: ['Temperature sensor', '10 k NTC, taped to the cell. The robot stops charging at 45 °C and at 0 °C.', '', 0],
+  cable: ['USB-C cable', 'An ordinary USB-C to USB-C cable, marked 5 A or 100 W. It unplugs at both ends. In the sun it takes power down to the battery box, at other times up to the robot. It is shown at 1 m, which needs a rod 2.75 m above the floor. For a lower rod take 0.5 m.', 'Ø 3.8 mm, up to 1 m', 0],
+  fuse: ['Fuse', '3 A, in the plus wire next to the cell. It is there for a short circuit in the box.', 'Ø 2.8 × 7.1 mm', 'https://www.littelfuse.com/products/fuses/axial-radial-thru-hole-fuses/pico-fuses/251/251003.aspx'],
+  ntc: ['Temperature sensor', '6.8 k NTC, taped to the cell. With it the charger stops by itself at about 45 °C and at about −4 °C.', '', 'https://www.vishay.com/en/product/29049/'],
+  switch: ['One-way switch', 'Lets the cell feed the robot, but keeps the 5 V on the cable away from the cell.', '12 × 9 × 3 mm on its adapter', 'https://www.analog.com/en/products/max40200.html'],
+  usb: ['USB-C socket', 'Adafruit #4090, behind an opening in the robot. A phone charger plugged in here only runs the robot.', '20 × 14 × 5 mm', 'https://www.adafruit.com/product/4090'],
+  power: ['5 V regulator', 'Keeps the panel from putting more than about 5 V on the cable. A second one-way switch next to it lets the robot turn the panel off for a moment to read the battery.', '25 × 20 mm, soldered by hand', 'https://www.microchip.com/en-us/product/MCP1702'],
   panel: ['Solar panel', '6 V, 1 W, faces the glass.', '110 × 60 × 3 mm', 0],
   oring: ['O-rings', 'Rubber, 70 Shore. The rod sits between the two.', '16 × 3 mm, 2 pieces', 0],
   bearing: ['Ball bearings 623ZZ', 'Four in the idlers, one at the end of the roller.', '3 × 10 × 4 mm, 5 pieces', 0],
   spring: ['Springs', 'Together they press the roller with 20 to 28 N. The right stiffness is still to be confirmed.', 'Ø 8 to 9 × 25 mm, 2 pieces', 0],
-  screw: ['Screws and axles', 'M3 in 12, 16 and 20 mm, plus two 70 mm axles.', '', 0],
+  screw: ['Screws and axles', 'M3 in 12, 16 and 20 mm, two M2.5 x 6 for the USB-C socket, and two 70 mm axles.', '', 0],
   tie: ['Zip tie', 'Holds the motor in its cradle.', 'up to 3 mm wide', 0],
 };
 const keyOf = name => {
   if (/Bearing/.test(name)) return 'bearing'; if (/Screw|pin|preload|axle|nut/.test(name)) return 'screw';
+  if (/^plug/.test(name)) return 'cable'; // the plugs belong to the cable
   return name.replace(/\d+$/, '');
 };
 
@@ -83,14 +87,14 @@ const keyOf = name => {
 {
   const li = k => { const i = INFO[k], n = typeof i[3] === 'number' && i[3] > 1 ? `${i[3]} × ` : ''; const name = typeof i[3] === 'string' ? `<a href="${i[3]}">${i[0]}</a>` : i[0]; return `<li><strong>${n}${name}</strong><p>${i[1]} ${i[2] ? `<span class="nb">${i[2]}.</span>` : ''}</p><button class="btn" data-part="${k}" aria-label="Show ${i[0]} in 3D">Show</button></li>`; };
   $('printed').innerHTML = ['body', 'cover', 'arm', 'roller', 'yoke', 'spool', 'cup', 'frame', 'box', 'cap', 'clip'].map(li).join('');
-  $('bought').innerHTML = ['motor', 'xiao', 'driver', 'charger', 'cell', 'cable', 'plug', 'fuse', 'ntc', 'panel', 'oring', 'bearing', 'spring', 'screw'].map(li).join('');
-  $('bars').innerHTML = [['South', 124], ['East', 64], ['West', 64], ['North', 14]].map(([n, v]) => `<div class="bar${v < 18 ? ' low' : ''}"><b>${n}</b><div><i style="width:${v / 200 * 100}%"></i><u style="left:${18.3 / 200 * 100}%"></u><span style="left:${Math.max(v, 18.3) / 200 * 100}%">${v} mAh</span></div></div>`).join('');
+  $('bought').innerHTML = ['motor', 'xiao', 'driver', 'power', 'usb', 'cable', 'charger', 'cell', 'switch', 'fuse', 'ntc', 'panel', 'oring', 'bearing', 'spring', 'screw'].map(li).join('');
+  $('bars').innerHTML = [['South', 124], ['East', 64], ['West', 64], ['North', 14]].map(([n, v]) => `<div class="bar${v < 19.7 ? ' low' : ''}"><b>${n}</b><div><i style="width:${v / 200 * 100}%"></i><u style="left:${19.7 / 200 * 100}%"></u><span style="left:${Math.max(v, 19.7) / 200 * 100}%">${v} mAh</span></div></div>`).join('');
 }
 
 async function load() {
   if (!T || !T.OrbitControls) throw new Error('The 3D library did not load.');
   const res = await fetch('parts.json'); if (!res.ok) throw new Error('The 3D parts did not load.');
-  const total = 680, rd = res.body.getReader(), chunks = []; let got = 0;
+  const total = 651, rd = res.body.getReader(), chunks = []; let got = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; $('waitText').textContent = `Loading the 3D parts: ${Math.round(got / 1000)} of ${total} KB`; $('waitBar').style.width = Math.min(100, got / total / 10) + '%'; }
   return Object.fromEntries(JSON.parse(await new Blob(chunks).text()).map(p => [p.name, p]));
 }
@@ -173,7 +177,7 @@ function start(meshes, saved) {
       },
     };
   }
-  const curtA = Curtain(1), curtB = Curtain(-1), BOX_END = -700; // lower end of the battery boxes, from the rod's axis
+  const curtA = Curtain(1), curtB = Curtain(-1), BOX_END = -1098; // lower end of the battery boxes, from the rod's axis
   B.hang(curtB.y, BOX_END);
 
   // -------------------------------------------------------------- state
@@ -191,12 +195,12 @@ function start(meshes, saved) {
   }
   canvas.addEventListener('pointerdown', () => fly.on = false);
   function home(now) {
-    if (S.mode === 'window') { const x = bots[0].u; S.view === 'whole' ? look([220, 2850, -160], [0, 0, -575], now) : S.view === 'room' ? look([x + 420, 1400, 40], [x + 10, 0, -335], now) : look([x + 400, -640, 270], [x + 20, 0, -36], now); }
+    if (S.mode === 'window') { const x = bots[0].u; S.view === 'whole' ? look([220, 2850, -160], [0, 0, -575], now) : S.view === 'room' ? look([x + 620, 2240, -70], [x + 10, 0, -575], now) : look([x + 400, -640, 270], [x + 20, 0, -36], now); }
     else if (S.mode === 'assembly') camStep(Math.min(LAST, Math.floor(S.time)), now);
     else if (S.mode === 'exploded') look([405, (ROOMSIDE.has(S.part) ? 1 : -1) * 565, 215], [-46, 0, -48], now);
     else S.cut === 'side' ? look([30, -350, 46], [0, 0, -14], now) : look([330, -34, 46], [0, 6, -18], now);
   }
-  const ROOMSIDE = new Set(['motor', 'cable', 'driver', 'xiao', 'tie']); // parts hidden behind the body from the window side
+  const ROOMSIDE = new Set(['motor', 'cable', 'usb', 'driver', 'xiao', 'tie']); // parts hidden behind the body from the window side
   const CAMS = [[[210, 300, 260], [0, 8, 60]], [[300, 420, 330], [0, 0, 20]], [[260, 330, 400], [10, 0, 20]], [[330, 430, 340], [0, 0, 30]], [[330, -560, 190], [0, -20, -20]], [[360, -560, 260], [0, 0, 60]], [[380, -600, 230], [0, 0, 30]], [[360, -520, 210], [0, 0, 0]], [[520, 420, 50], [10, 34, -104]]];
   const NEAR = [.56, .66, .66, .8, .72, .84, .82, .7, .9], camStep = (i, now) => look(CAMS[i][0].map((v, k) => mix(CAMS[i][1][k], v, NEAR[i])), CAMS[i][1], now);
   $('zin').onclick = () => zoom(.8); $('zout').onclick = () => zoom(1.25); $('zreset').onclick = () => home();
@@ -204,9 +208,9 @@ function start(meshes, saved) {
 
   // -------------------------------------------------------------- labels
   const LABELS = {
-    window: [['Solar panel', () => A.nodes.panel, [10, -43, -20]], ['Ring 1', () => curtA.X[0], [0, 0, 13]], ['Ring 2', () => curtA.X[1], [0, 0, -24]], ['Bumper pushes the ring', () => A.nodes.body, [90, -8, -8]], ['Clip over fabric and battery cable', () => A.nodes.cable, [30, 62, -202]]],
-    room: [['Robot, behind the fabric', () => A.nodes.body, [60, 41, -16]], ['Battery cable, up to 1 m', () => A.nodes.cable, [30, 66, -260]], ['Battery box, in the shade', () => A.nodes.box, [12, 6, 60]]],
-    exploded: ['body:Body:-52,-33,-9', 'cover:Cover:60,-33,-35', 'frame:Panel tray:58,-40,-6', 'panel:Solar panel:30,-42,-50', 'motor:Motor with encoder:4,40,3', 'arm:Swing arm:-30,-14,-4', 'cell:Battery cell:-9,-2,44', 'box:Battery box:-12,-10,40', 'plug2:Plug:-7,-2,139', 'clip1:Clips:-3,-4,6', 'xiao:Controller:3,0,8', 'charger:Solar charger:12,-10,-2', 'yoke1:Yoke:-6,-30,-30', 'spool1:Idler:0,-16,8', 'spring2:Springs:0,-4,12'].map(s => { const [n, t, p] = s.split(':'); return [t, () => A.nodes[n], p.split(',').map(Number)]; }),
+    window: [['Solar panel', () => A.nodes.panel, [10, -43, -20]], ['Ring 1', () => curtA.X[0], [0, 0, 13]], ['Ring 2', () => curtA.X[1], [0, 0, -24]], ['Bumper pushes the ring', () => A.nodes.body, [90, -8, -8]], ['Clip over fabric and cable', () => A.nodes.cable, [30, 62, -231]]],
+    room: [['USB-C at the robot', () => A.nodes.plug4, [6, 4, 0]], ['USB-C cable, 1 m', () => A.nodes.cable, [30, 66, -470]], ['USB-C at the battery box', () => A.nodes.plug1, [6, 0, 9]], ['Battery and charger, in the shade', () => A.nodes.box, [12, 6, 22]]],
+    exploded: ['body:Body:-52,-33,-9', 'cover:Cover:60,-33,-35', 'frame:Panel tray:58,-40,-6', 'panel:Solar panel:30,-42,-50', 'motor:Motor with encoder:4,40,3', 'arm:Swing arm:-30,-14,-4', 'cell:Battery cell:-9,-2,44', 'box:Battery box:-12,-10,40', 'clip1:Clips:-3,-4,6', 'xiao:Controller:3,0,8', 'charger:Charger with USB-C:-14,-2,-6', 'power:5 V regulator:12,-9,-2', 'yoke1:Yoke:-6,-30,-30', 'spool1:Idler:0,-16,8', 'spring2:Springs:0,-4,12'].map(s => { const [n, t, p] = s.split(':'); return [t, () => A.nodes[n], p.split(',').map(Number)]; }),
     side: [['Idler on two bearings', () => A.nodes.spool2, [10, -20, 4]], ['O-ring grips the rod', () => A.nodes.roller, [4, -8, 11]], ['Springs push the arm up', () => A.nodes.spring2, [2, -4, 5]], ['Arm pivots here', () => A.nodes.arm, [-32, -20, -4]]],
     end: [['The rod sits between two O-rings', () => A.nodes.roller, [8, 7, 10]], ['V-shaped idler centres it', () => A.nodes.spool1, [14, 12, 2]]],
   };
@@ -301,7 +305,7 @@ function start(meshes, saved) {
     const f = clamp((cam.position.y + 100) / 400, 0, 1), near = S.view === 'whole' ? .55 : .24;
     for (const c of [curtA, curtB]) { c.front.m.material.opacity = mix(.95, near, f); c.front.m.material.depthWrite = f < .5; c.front.m.castShadow = f < .5; }
     win.userData.frame.visible = cam.position.y > -150;
-    const [sx, sz, size] = { whole: [0, -500, 1300], room: [b.u, -340, 620] }[S.view] || [b.u, -60, 420]; sunAt(sx, 0, sz, size);
+    const [sx, sz, size] = { whole: [0, -500, 1300], room: [b.u, -560, 820] }[S.view] || [b.u, -60, 420]; sunAt(sx, 0, sz, size);
   }
 
   // assembly controls
@@ -339,8 +343,8 @@ function start(meshes, saved) {
   function runGrip(dt) {
     if (!calm) S.roll += dt * 22; A.root.position.x = 0; A.setSpin(S.roll); const end = S.cut === 'end';
     for (const n of ['panel', 'panelScrew1', 'panelScrew2', 'pin1', 'pin3', 'nutB1', 'nutB2', 'coverScrew1', 'coverScrew2']) A.nodes[n].visible = end; // in front of the side cut
-    for (const n of ['charger', 'xiao', 'driver', 'yoke2', 'panelScrew2', 'pin3', 'pin4', 'coverScrew2', 'coverScrew4', 'coverScrew6']) A.nodes[n].visible = !end && A.nodes[n].visible !== false || (!end && ['charger', 'xiao', 'driver', 'yoke2', 'pin4', 'coverScrew4', 'coverScrew6'].includes(n));
-    A.nodes.cable.visible = A.nodes.plug1.visible = !end; A.nodes.pod.visible = A.nodes.panel.visible = false; sunAt(0, 0, 0, 260);
+    for (const n of ['power', 'usb', 'xiao', 'driver', 'yoke2', 'panelScrew2', 'pin3', 'pin4', 'coverScrew2', 'coverScrew4', 'coverScrew6']) A.nodes[n].visible = !end && A.nodes[n].visible !== false || (!end && ['power', 'usb', 'xiao', 'driver', 'yoke2', 'pin4', 'coverScrew4', 'coverScrew6'].includes(n));
+    for (const n of ['cable', 'plug1', 'plug4']) A.nodes[n].visible = !end; A.nodes.pod.visible = A.nodes.panel.visible = false; sunAt(0, 0, 0, 260);
   }
 
   // -------------------------------------------------------------- frame loop

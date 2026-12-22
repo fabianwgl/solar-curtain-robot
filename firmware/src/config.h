@@ -2,12 +2,14 @@
 #pragma once
 #include <stdint.h>
 
-#define FW_VERSION "curtain-0.1.1"
+#define FW_VERSION "curtain-0.2.0"
 
 namespace tune {
 constexpr uint16_t CRUISE_MV = 3600;       // motor voltage for normal travel (PWM tracks the battery) [estimate]
 constexpr uint16_t CREEP_MV = 2400;        // gentle approach to the open end [estimate]
-constexpr uint16_t VBAT_ABORT_MV = 3100;   // battery sags below this while the motor runs: stop
+constexpr uint16_t SUPPLY_ABORT_MV = 3050; // supply sags below this while the motor runs: stop. The controller needs 3.0 V
+constexpr uint16_t LINK_LOSS_MV = 40;      // lost between the cell and the robot at the 30 mA of the awake chip (docs/calculations.md, 7) [estimate]
+constexpr uint16_t PANEL_FEEDS_MV = 2500;  // below this the panel cannot lift the supply above the cell
 constexpr uint32_t RAMP_MS = 250;          // soft start
 constexpr uint32_t MAX_MOVE_MS = 150000;   // no single move may last longer
 constexpr float MIN_SPEED_MM_S = 12.0f;    // slowest speed still accepted when sizing a move's time limit [estimate]
@@ -20,7 +22,10 @@ constexpr float FAR_OFF_MM = 100.0f;       // an end felt further than this from
 constexpr float NO_LOAD_MM_S_PER_V = 21.7f;  // 110 rpm at 6 V (datasheet) x 71 mm per turn
 constexpr uint8_t FLOOR_PERCENT = 30;      // slower than this share of the no-load speed = blocked [estimate]
 
-constexpr uint32_t HOUSEKEEP_S = 300;      // wake at least this often to check battery, temperature and light
+constexpr uint32_t HOUSEKEEP_S = 300;      // wake at least this often to check battery and light
+constexpr uint32_t CELL_READ_S = 3600;     // in the light the cell is read this often: each time the panel is off for a moment, which
+                                           // also restarts the charger's 6 h timer. Not more often: its 90 min timer for a bad cell must be able to run out
+constexpr uint32_t CELL_FRESH_S = 60;      // a move reads the cell again when the last reading is older than this
 constexpr uint32_t CLOCK_ONLY_S = 21600;   // Wi-Fi but no hub: fetch the time this often
 constexpr uint32_t LOW_POLL_S = 900;       // battery low: talk to the hub no more often than this
 constexpr uint32_t CRITICAL_POLL_S = 21600;

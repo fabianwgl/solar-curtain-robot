@@ -105,8 +105,8 @@ class MoveGuard {
 
 // ---------------------------------------------------------------- battery
 enum class Battery : uint8_t { Normal = 0, Low = 1, Critical = 2 };
-constexpr uint16_t LOW_MV = 3500;       // resting voltage: about 10-15 % left [estimate]
-constexpr uint16_t CRITICAL_MV = 3450;  // about 5-10 % left: no more moves. 0.1 V of it is for the battery cable: docs/calculations.md, 7 [estimate]
+constexpr uint16_t LOW_MV = 3600;       // resting voltage of the cell: about 15-20 % left [estimate]
+constexpr uint16_t CRITICAL_MV = 3550;  // about 10-15 % left: no more moves. Cable and switches take 0.5 V in a stall: docs/calculations.md, 7 [estimate]
 constexpr uint16_t RECOVER_MV = 100;    // must rise this far above a limit before the state improves
 
 inline Battery batteryState(Battery was, uint16_t mv) {
@@ -121,22 +121,14 @@ inline Battery batteryState(Battery was, uint16_t mv) {
   return Battery::Normal;
 }
 
-// Li-ion cells may be charged between 0 and 45 degC only (cell datasheet). Outside: charging off, back on 3 degC inside.
-constexpr float CHARGE_HOT_C = 45.0f, CHARGE_COLD_C = 0.0f, CHARGE_BACK_C = 3.0f;
-
-inline bool chargeBlocked(bool was, float tempC) {
-  if (was) return !(tempC >= CHARGE_COLD_C + CHARGE_BACK_C && tempC <= CHARGE_HOT_C - CHARGE_BACK_C);
-  return tempC >= CHARGE_HOT_C || tempC <= CHARGE_COLD_C;
+// When to read the cell. In the dark at every wake-up: nothing has to be switched. In the light only every `period`.
+inline bool cellReadDue(bool lit, uint32_t readAt, uint32_t now, uint32_t period) {
+  return !lit || !readAt || now < readAt || now - readAt >= period;
 }
 
-// Cell temperature from the 10 k / B 3435 NTC on the charger's TH pin, which feeds it 38 uA. NAN when the pin is near zero:
-// no panel power, so no bias (and no charging from the panel either). A broken wire reads very cold = charging off.
-constexpr float NTC_BIAS_UA = 38.0f;
-inline float ntcTempC(uint32_t mv) {
-  if (mv < 40) return NAN;
-  float ohm = (float)mv * 1000.0f / NTC_BIAS_UA;
-  return 1.0f / (1.0f / 298.15f + logf(ohm / 10000.0f) / 3435.0f) - 273.15f;
-}
+// The panel carries the robot when the supply sits clearly above the cell. The charger then gets the rest.
+constexpr uint16_t SUN_ABOVE_CELL_MV = 250;
+inline bool onSun(uint16_t supplyMv, uint16_t cellMv) { return supplyMv > cellMv + SUN_ABOVE_CELL_MV; }
 
 // ---------------------------------------------------------------- daylight from the panel voltage
 constexpr uint16_t LIGHT_ON_MV = 3500, LIGHT_OFF_MV = 1500;  // [estimate]
