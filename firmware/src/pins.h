@@ -13,7 +13,7 @@ constexpr uint8_t ENC_VCC = D6;       // GPIO16: the encoder's supply
 constexpr uint8_t CHG_CE = D7;        // GPIO17: high = charging off (the charger board pulls it low)
 constexpr uint8_t ENC_A = D8;         // GPIO19
 constexpr uint8_t ENC_B = D9;         // GPIO20
-constexpr uint8_t CELL_NTC = 4;       // GPIO4, pad MTMS on the back: the charger's TH node
+constexpr uint8_t CELL_NTC = 4;       // GPIO4, pad MTMS on the back: the charger's TH node, through 10 k
 constexpr uint8_t CHG_STAT = D10;     // GPIO18: charger STAT2, low while charging
 constexpr uint8_t LED = LED_BUILTIN;  // GPIO15: lit when low
 }  // namespace pin

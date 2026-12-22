@@ -8,27 +8,32 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (
 const STEPS = [
   ['Build the drive unit', 'Press the bearing into the arm and roll two O-rings onto the roller. Push the motor shaft into the roller, then fix it with a zip tie and one M3 x 12 screw.'],
   ['Hang it in the body', 'The body lies upside down. The arm drops into two saddles and swings freely there.'],
-  ['Fit the electronics', 'Charger on four posts, then the motor driver, the controller board and the battery cell.'],
+  ['Fit the electronics', 'Charger on four posts, then the motor driver, the controller board and the battery cable. A zip tie behind the wall keeps the cable from pulling out.'],
   ['Close the cover', 'Two springs stand on cups in the cover and press on the arm. Six M3 x 12 screws close it, two M3 x 16 set the spring force.'],
   ['Turn it over, add the panel', 'The solar panel sits in a tray on the window side, held by two M3 x 12 screws.'],
   ['Build the two yokes', 'Each idler runs on two ball bearings. One 70 mm axle and two nuts hold it in the yoke.'],
   ['Put it on the rod', 'Hold the robot under the rod and drop both yokes over it, into the four sockets.'],
   ['Pin the yokes', 'Four M3 x 20 screws go through the holes that match the rod. Now the springs press the roller against it.'],
-];
+  ['Add the battery box', 'Cell, fuse and temperature sensor go into the box, two M3 x 12 screws close it. Plug it in last. On the curtain the cable is longer, up to 1 m.'],
+], LAST = STEPS.length - 1;
 // node: [[start, end, from, to?], ...] in steps. Hidden before the first start.
 const b0 = [0, 0, 0], TRACK = {
   arm: [[0, .01, [0, 0, -80], [0, 0, -80]], [1.4, 1.95, [0, 0, -80]]],
   rollerBearing: [[.05, .22, [0, -45, 0]]], oring1: [[.1, .28, [0, 34, 0]]], oring2: [[.16, .34, [0, -34, 0]]],
   roller: [[.1, .34, [0, 0, 48], [0, 0, 48]], [.36, .52, [0, 0, 48]]], motor: [[.5, .74, [0, 72, 0]]], tie: [[.74, .86, [0, 0, 34]]], rollerScrew: [[.8, .98, [0, -52, 0]]],
   body: [[1, 1.35, [0, 0, 130]]],
-  charger: [[2, 2.28, [0, 0, -90]]], driver: [[2.22, 2.48, [0, 0, -90]]], xiao: [[2.44, 2.7, [0, 0, -90]]], cell: [[2.66, 2.95, [0, 0, -90]]],
+  charger: [[2, 2.28, [0, 0, -90]]], driver: [[2.22, 2.48, [0, 0, -90]]], xiao: [[2.44, 2.7, [0, 0, -90]]], cable: [[2.68, 2.96, [0, 70, 0]]], plug1: [[2.68, 2.96, [0, 70, 0]]],
   cover: [[3, 3.01, [0, 0, -105], [0, 0, -105]], [3.42, 3.76, [0, 0, -105]]],
   preload1: [[3.03, 3.18, [0, 0, -40]]], preload2: [[3.03, 3.18, [0, 0, -40]]], cup1: [[3.1, 3.25, [0, 0, 50]]], cup2: [[3.1, 3.25, [0, 0, 50]]],
   spring1: [[3.2, 3.38, [0, 0, 60]]], spring2: [[3.2, 3.38, [0, 0, 60]]],
   frame: [[4.3, 4.31, [0, -90, 0], [0, -90, 0]], [4.56, 4.78, [0, -90, 0]]], panel: [[4.34, 4.54, [0, -60, 0]]],
   panelScrew1: [[4.76, 4.96, [0, -70, 0]]], panelScrew2: [[4.78, 4.98, [0, -70, 0]]],
   rod: [[6, 6.42, [-460, 0, 0]]],
+  pod: [[8, 8.01, [-50, 70, -4], [-50, 70, -4]], [8.42, 8.54, [-50, 70, -4], [0, 0, -26]], [8.54, 8.63, [0, 0, -26]]], box: [[8, 8.01, b0]],
+  cap: [[8.15, 8.29, [0, 0, 90]]], plug2: [[8.15, 8.29, [0, 0, 90]]],
 };
+for (const n of ['cell', 'ntc', 'fuse']) TRACK[n] = [[8.02, 8.17, [0, 0, 110]]];
+for (const n of [1, 2]) { TRACK['capScrew' + n] = [[8.25 + n * .02, 8.36 + n * .02, [0, 0, 50]]]; TRACK['clip' + n] = [[8.3, 8.42, [0, -44, 0]]]; }
 for (let i = 1; i <= 6; i++) TRACK['coverScrew' + i] = [[3.72 + i * .02, 3.86 + i * .02, [0, 0, -50]]];
 for (const n of [1, 2]) {
   const d = (n - 1) * .08;
@@ -50,11 +55,18 @@ const INFO = {
   spool: ['Idler', 'The V shape centres any round rod.', 'Ø 29 × 40 mm', 2],
   cup: ['Spring cup', 'Moves up when you turn the spring screw.', 'Ø 9 × 11 mm', 2],
   frame: ['Panel tray', 'Holds the solar panel, with an air gap to the body.', '135 × 65 × 9 mm', 1],
+  box: ['Battery box', 'Hangs on the room side of the curtain, in its shade. The round rail on its back takes two clips.', '24 × 34 × 99 mm', 1],
+  cap: ['Box cap', 'Closes the box with two M3 x 12 screws. The cable comes out in the middle.', '24 × 24 × 6 mm', 1],
+  clip: ['Clips', 'Pushed on from the window side, over the fabric. Two hold the box, the others hold the cable. No holes in the curtain.', 'Ø 8.5 × 12 mm', 8],
   motor: ['Motor with encoder', 'Pololu 298:1 micro gearmotor, 6 V. The encoder counts every turn, so no end switches are needed.', '10 × 12 × 32.5 mm', 'https://www.pololu.com/product/5199'],
   xiao: ['Controller', 'Seeed XIAO ESP32C6 with Wi-Fi and Bluetooth. 15 µA in deep sleep.', '21 × 17.8 mm', 'https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C6-p-5884.html'],
   driver: ['Motor driver', 'Pololu DRV8838 carrier, 1.7 A.', '12.7 × 10.2 mm', 'https://www.pololu.com/product/2990'],
   charger: ['Solar charger', 'Adafruit bq25185. Runs the robot and charges the cell at the same time.', '32 × 25 mm', 'https://www.adafruit.com/product/6091'],
-  cell: ['Battery', 'One 18650 lithium cell with its own protection circuit. Never solder directly onto a cell.', 'Ø 18.4 × 69 mm', 'https://www.adafruit.com/product/1781'],
+  cell: ['Battery', 'One 18650 lithium cell with its own protection circuit. It must not charge above 45 °C, so it hangs in the shade and not in the robot. Never solder directly onto a cell.', 'Ø 18.4 × 69 mm', 'https://www.adafruit.com/product/1781'],
+  cable: ['Battery cable', 'Two thick wires for the power, two thin ones for the temperature sensor.', 'Ø 5.1 mm, up to 1 m', 'https://www.l-com.com/usb-usb-revision-20-compliant-bulk-cable-gray-100-ft-spool'],
+  plug: ['Plug', 'XT30(2+2), power and sensor in one plug. It comes apart when somebody pulls on the box.', '15.5 × 5.2 mm', 'https://www.lcsc.com/product-detail/C19268028.html'],
+  fuse: ['Fuse', '3 A, in the plus wire next to the cell. It protects the cable.', 'Ø 2.8 × 7.1 mm', 'https://www.littelfuse.com/products/fuses/axial-radial-thru-hole-fuses/pico-fuses/251/251003.aspx'],
+  ntc: ['Temperature sensor', '10 k NTC, taped to the cell. The robot stops charging at 45 °C and at 0 °C.', '', 0],
   panel: ['Solar panel', '6 V, 1 W, faces the glass.', '110 × 60 × 3 mm', 0],
   oring: ['O-rings', 'Rubber, 70 Shore. The rod sits between the two.', '16 × 3 mm, 2 pieces', 0],
   bearing: ['Ball bearings 623ZZ', 'Four in the idlers, one at the end of the roller.', '3 × 10 × 4 mm, 5 pieces', 0],
@@ -70,15 +82,15 @@ const keyOf = name => {
 // ------------------------------------------------------------------ the static part of the page
 {
   const li = k => { const i = INFO[k], n = typeof i[3] === 'number' && i[3] > 1 ? `${i[3]} × ` : ''; const name = typeof i[3] === 'string' ? `<a href="${i[3]}">${i[0]}</a>` : i[0]; return `<li><strong>${n}${name}</strong><p>${i[1]} ${i[2] ? `<span class="nb">${i[2]}.</span>` : ''}</p><button class="btn" data-part="${k}" aria-label="Show ${i[0]} in 3D">Show</button></li>`; };
-  $('printed').innerHTML = ['body', 'cover', 'arm', 'roller', 'yoke', 'spool', 'cup', 'frame'].map(li).join('');
-  $('bought').innerHTML = ['motor', 'xiao', 'driver', 'charger', 'cell', 'panel', 'oring', 'bearing', 'spring', 'screw'].map(li).join('');
+  $('printed').innerHTML = ['body', 'cover', 'arm', 'roller', 'yoke', 'spool', 'cup', 'frame', 'box', 'cap', 'clip'].map(li).join('');
+  $('bought').innerHTML = ['motor', 'xiao', 'driver', 'charger', 'cell', 'cable', 'plug', 'fuse', 'ntc', 'panel', 'oring', 'bearing', 'spring', 'screw'].map(li).join('');
   $('bars').innerHTML = [['South', 124], ['East', 64], ['West', 64], ['North', 14]].map(([n, v]) => `<div class="bar${v < 18 ? ' low' : ''}"><b>${n}</b><div><i style="width:${v / 200 * 100}%"></i><u style="left:${18.3 / 200 * 100}%"></u><span style="left:${Math.max(v, 18.3) / 200 * 100}%">${v} mAh</span></div></div>`).join('');
 }
 
 async function load() {
   if (!T || !T.OrbitControls) throw new Error('The 3D library did not load.');
   const res = await fetch('parts.json'); if (!res.ok) throw new Error('The 3D parts did not load.');
-  const total = 575, rd = res.body.getReader(), chunks = []; let got = 0;
+  const total = 680, rd = res.body.getReader(), chunks = []; let got = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; $('waitText').textContent = `Loading the 3D parts: ${Math.round(got / 1000)} of ${total} KB`; $('waitBar').style.width = Math.min(100, got / total / 10) + '%'; }
   return Object.fromEntries(JSON.parse(await new Blob(chunks).text()).map(p => [p.name, p]));
 }
@@ -138,13 +150,16 @@ function start(meshes, saved) {
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false; win.add(m); return { m, g, cols };
     };
     const front = sheet(45), back = sheet(6 * 14 + 1);
+    const sway = (y, t, c, soften) => y * (1 - soften * t) + Math.sin(t * 5 + c * .45) * 5 * t;
     const fill = (s, pts, soften) => {
       const p = s.g.attributes.position;
-      for (let r = 0; r < ROWS; r++) { const t = r / (ROWS - 1); for (let c = 0; c < s.cols; c++) { const [u, y, w] = pts[c]; p.setXYZ(r * s.cols + c, sign * u, y * (1 - soften * t) + Math.sin(t * 5 + c * .45) * 5 * t, zs[r] - (r ? 0 : w || 0)); } }
+      for (let r = 0; r < ROWS; r++) { const t = r / (ROWS - 1); for (let c = 0; c < s.cols; c++) { const [u, y, w] = pts[c]; p.setXYZ(r * s.cols + c, sign * u, sway(y, t, c, soften), zs[r] - (r ? 0 : w || 0)); } }
       p.needsUpdate = true; s.g.computeVertexNormals();
     };
     return {
       X, front, back,
+      // height z on the front fabric, 30 mm to the right of the robot's middle: there it is always at the same distance
+      y(z) { let r = 0; while (r < ROWS - 2 && zs[r + 1] > z) r++; const at = r => sway(68, r / (ROWS - 1), 44 * (sign > 0 ? 5 : 6) / 9, .25); return mix(at(r), at(r + 1), clamp((zs[r] - z) / (zs[r] - zs[r + 1]), 0, 1)); },
       update(u) {
         X[0] = clamp(X[0], u + HALF, X[1] + WRAP); X[0] = Math.max(X[0], u + HALF);
         X[1] = clamp(X[1], X[0] - WRAP, u - HALF);
@@ -158,40 +173,42 @@ function start(meshes, saved) {
       },
     };
   }
-  const curtA = Curtain(1), curtB = Curtain(-1);
+  const curtA = Curtain(1), curtB = Curtain(-1), BOX_END = -700; // lower end of the battery boxes, from the rod's axis
+  B.hang(curtB.y, BOX_END);
 
   // -------------------------------------------------------------- state
-  const S = { mode: '', view: 'close', speed: 5, loop: !calm, demo: false, time: 0, play: !calm, until: 8, lastStep: -1, pull: 1, d: 25, cut: 'side', part: '', roll: 0, wait: 0 };
+  const S = { mode: '', view: 'close', speed: 5, loop: !calm, demo: false, time: 0, play: !calm, until: LAST + 1, lastStep: -1, pull: 1, d: 25, cut: 'side', part: '', roll: 0, wait: 0 };
   const bots = [{ R: A, u: OPEN, v: 0, goal: OPEN, c: curtA, sign: 1, msg: '' }, { R: B, u: OPEN, v: 0, goal: OPEN, c: curtB, sign: -1, msg: '' }];
   const PEG = -520;
   for (const b of bots) b.c.update(b.u);
 
   // -------------------------------------------------------------- camera
   const fly = { on: false, t: 0, p0: new T.Vector3(), p1: new T.Vector3(), q0: new T.Vector3(), q1: new T.Vector3() };
-  const wide = () => Math.max(1, { window: 1.25, assembly: .95, exploded: .92, grip: S.cut === 'end' ? .8 : 1.3 }[S.mode] / cam.aspect);
+  const wide = () => Math.max(1, { window: 1.25, assembly: .95, exploded: 1.12, grip: S.cut === 'end' ? .8 : 1.3 }[S.mode] / cam.aspect);
   function look(pos, at, now) {
     fly.p0.copy(cam.position); fly.q0.copy(orbit.target); fly.q1.set(...at); fly.p1.set(...pos).sub(fly.q1).multiplyScalar(wide()).add(fly.q1);
     fly.t = 0; fly.on = true; if (now || calm) { fly.on = false; cam.position.copy(fly.p1); orbit.target.copy(fly.q1); }
   }
   canvas.addEventListener('pointerdown', () => fly.on = false);
   function home(now) {
-    if (S.mode === 'window') { const x = bots[0].u; S.view === 'whole' ? look([220, 2850, -160], [0, 0, -575], now) : S.view === 'room' ? look([x + 330, 720, 210], [x, 0, -30], now) : look([x + 400, -640, 270], [x + 20, 0, -36], now); }
-    else if (S.mode === 'assembly') camStep(Math.min(7, Math.floor(S.time)), now);
-    else if (S.mode === 'exploded') look([445, (ROOMSIDE.has(S.part) ? 1 : -1) * 525, 205], [4, 0, -48], now);
+    if (S.mode === 'window') { const x = bots[0].u; S.view === 'whole' ? look([220, 2850, -160], [0, 0, -575], now) : S.view === 'room' ? look([x + 420, 1400, 40], [x + 10, 0, -335], now) : look([x + 400, -640, 270], [x + 20, 0, -36], now); }
+    else if (S.mode === 'assembly') camStep(Math.min(LAST, Math.floor(S.time)), now);
+    else if (S.mode === 'exploded') look([405, (ROOMSIDE.has(S.part) ? 1 : -1) * 565, 215], [-46, 0, -48], now);
     else S.cut === 'side' ? look([30, -350, 46], [0, 0, -14], now) : look([330, -34, 46], [0, 6, -18], now);
   }
-  const ROOMSIDE = new Set(['motor', 'cell', 'driver', 'xiao', 'tie']); // parts hidden behind the body from the window side
-  const CAMS = [[[210, 300, 260], [0, 8, 60]], [[300, 420, 330], [0, 0, 20]], [[260, 330, 400], [10, 0, 20]], [[330, 430, 340], [0, 0, 30]], [[330, -560, 190], [0, -20, -20]], [[360, -560, 260], [0, 0, 60]], [[380, -600, 230], [0, 0, 30]], [[360, -520, 210], [0, 0, 0]]];
-  const NEAR = [.56, .66, .66, .8, .72, .84, .82, .7], camStep = (i, now) => look(CAMS[i][0].map((v, k) => mix(CAMS[i][1][k], v, NEAR[i])), CAMS[i][1], now);
+  const ROOMSIDE = new Set(['motor', 'cable', 'driver', 'xiao', 'tie']); // parts hidden behind the body from the window side
+  const CAMS = [[[210, 300, 260], [0, 8, 60]], [[300, 420, 330], [0, 0, 20]], [[260, 330, 400], [10, 0, 20]], [[330, 430, 340], [0, 0, 30]], [[330, -560, 190], [0, -20, -20]], [[360, -560, 260], [0, 0, 60]], [[380, -600, 230], [0, 0, 30]], [[360, -520, 210], [0, 0, 0]], [[520, 420, 50], [10, 34, -104]]];
+  const NEAR = [.56, .66, .66, .8, .72, .84, .82, .7, .9], camStep = (i, now) => look(CAMS[i][0].map((v, k) => mix(CAMS[i][1][k], v, NEAR[i])), CAMS[i][1], now);
   $('zin').onclick = () => zoom(.8); $('zout').onclick = () => zoom(1.25); $('zreset').onclick = () => home();
   const zoom = k => { fly.on = false; cam.position.sub(orbit.target).multiplyScalar(k).add(orbit.target); };
 
   // -------------------------------------------------------------- labels
   const LABELS = {
-    window: [['Solar panel', () => A.nodes.panel, [10, -43, -20]], ['Ring 1', () => curtA.X[0], [0, 0, 13]], ['Ring 2', () => curtA.X[1], [0, 0, -24]], ['Bumper pushes the ring', () => A.nodes.body, [90, -8, -8]]],
-    exploded: ['body:Body:60,-33,-8', 'cover:Cover:60,-33,-35', 'frame:Panel tray:-57,-40,-50', 'panel:Solar panel:30,-42,-50', 'motor:Motor with encoder:4,40,3', 'arm:Swing arm:-30,-14,-4', 'cell:Battery:33,0,-2', 'xiao:Controller:3,0,8', 'charger:Solar charger:12,-10,-2', 'yoke1:Yoke:-6,-30,-30', 'spool1:Idler:0,-16,8', 'spring2:Springs:0,-4,12'].map(s => { const [n, t, p] = s.split(':'); return [t, () => A.nodes[n], p.split(',').map(Number)]; }),
+    window: [['Solar panel', () => A.nodes.panel, [10, -43, -20]], ['Ring 1', () => curtA.X[0], [0, 0, 13]], ['Ring 2', () => curtA.X[1], [0, 0, -24]], ['Bumper pushes the ring', () => A.nodes.body, [90, -8, -8]], ['Clip over fabric and battery cable', () => A.nodes.cable, [30, 62, -202]]],
+    room: [['Robot, behind the fabric', () => A.nodes.body, [60, 41, -16]], ['Battery cable, up to 1 m', () => A.nodes.cable, [30, 66, -260]], ['Battery box, in the shade', () => A.nodes.box, [12, 6, 60]]],
+    exploded: ['body:Body:-52,-33,-9', 'cover:Cover:60,-33,-35', 'frame:Panel tray:58,-40,-6', 'panel:Solar panel:30,-42,-50', 'motor:Motor with encoder:4,40,3', 'arm:Swing arm:-30,-14,-4', 'cell:Battery cell:-9,-2,44', 'box:Battery box:-12,-10,40', 'plug2:Plug:-7,-2,139', 'clip1:Clips:-3,-4,6', 'xiao:Controller:3,0,8', 'charger:Solar charger:12,-10,-2', 'yoke1:Yoke:-6,-30,-30', 'spool1:Idler:0,-16,8', 'spring2:Springs:0,-4,12'].map(s => { const [n, t, p] = s.split(':'); return [t, () => A.nodes[n], p.split(',').map(Number)]; }),
     side: [['Idler on two bearings', () => A.nodes.spool2, [10, -20, 4]], ['O-ring grips the rod', () => A.nodes.roller, [4, -8, 11]], ['Springs push the arm up', () => A.nodes.spring2, [2, -4, 5]], ['Arm pivots here', () => A.nodes.arm, [-32, -20, -4]]],
-    end: [['The rod sits between two O-rings', () => A.nodes.roller, [8, 7, 10]], ['V-shaped idler centres it', () => A.nodes.spool1, [14, 12, 2]], ['Battery', () => A.nodes.cell, [35, 4, 0]]],
+    end: [['The rod sits between two O-rings', () => A.nodes.roller, [8, 7, 10]], ['V-shaped idler centres it', () => A.nodes.spool1, [14, 12, 2]]],
   };
   let tags = [];
   function setLabels(key) { $('labels').textContent = ''; tags = (LABELS[key] || []).map(([text, of, p]) => { const e = document.createElement('span'); e.textContent = text; $('labels').append(e); return { e, of, p: new T.Vector3(...p), w: e.offsetWidth }; }); }
@@ -238,13 +255,14 @@ function start(meshes, saved) {
     const rp = on && S.cut === 'end' ? [rodEnd] : null; rodMat.clippingPlanes = rp; bandMat.clippingPlanes = rp; rodCut.material.clippingPlanes = rp; rodCut.visible = !!rp;
     for (const c of A.shells) c.visible = on;
   }
+  const windowLabels = () => ({ close: 'window', room: 'room' })[S.view] || '';
   function setMode(m, now) {
     if (!MODES.includes(m)) m = 'window'; if (m === S.mode) return; S.mode = m; light('');
     for (const k of MODES) { $('pane-' + k).hidden = k !== m; $('tab-' + k).setAttribute('aria-selected', k === m); $('tab-' + k).tabIndex = k === m ? 0 : -1; }
-    win.visible = B.root.visible = m === 'window'; A.rest(); rodG.visible = true; rodG.userData.off.set(0, 0, 0); clip();
-    if (m === 'assembly') { if (S.time >= 7.99) S.time = 0; S.lastStep = -1; }
+    win.visible = B.root.visible = m === 'window'; A.rest(); if (m === 'window') { A.setRod(25, 0); A.hang(curtA.y, BOX_END); } else A.plugNear(); rodG.visible = true; rodG.userData.off.set(0, 0, 0); clip();
+    if (m === 'assembly') { if (S.time >= LAST + .99) S.time = 0; S.lastStep = -1; }
     if (m === 'grip') gripText();
-    setLabels(m === 'grip' ? S.cut : m === 'window' && S.view !== 'close' ? '' : m); home(now);
+    setLabels(m === 'grip' ? S.cut : m === 'window' ? windowLabels() : m); home(now);
   }
   document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { history.replaceState(null, '', '#' + b.dataset.mode); setMode(b.dataset.mode); });
   document.querySelector('.tabs').addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const b = $('tab-' + MODES[(MODES.indexOf(S.mode) + d + 4) % 4]); b.focus(); b.click(); });
@@ -259,7 +277,7 @@ function start(meshes, saved) {
   $('speed').onclick = e => { S.speed = S.speed === 5 ? 1 : 5; e.target.setAttribute('aria-pressed', S.speed === 5); };
   const setBlock = on => { S.block = on; $('block').setAttribute('aria-pressed', on); $('block').textContent = on ? 'Remove the block' : 'Block one curtain'; };
   $('block').onclick = () => { const on = !S.block; user(); if (on && curtA.X[0] > PEG - 14) { S.demo = true; go(OPEN); } else go(SHUT); setBlock(on); };
-  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { S.view = b.dataset.view; press('[data-view]', x => x.dataset.view === S.view); setLabels(S.view === 'close' ? 'window' : ''); home(); });
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { S.view = b.dataset.view; press('[data-view]', x => x.dataset.view === S.view); setLabels(windowLabels()); home(); });
   press('[data-view]', x => x.dataset.view === S.view); setBlock(false);
 
   function runWindow(dt) {
@@ -283,15 +301,15 @@ function start(meshes, saved) {
     const f = clamp((cam.position.y + 100) / 400, 0, 1), near = S.view === 'whole' ? .55 : .24;
     for (const c of [curtA, curtB]) { c.front.m.material.opacity = mix(.95, near, f); c.front.m.material.depthWrite = f < .5; c.front.m.castShadow = f < .5; }
     win.userData.frame.visible = cam.position.y > -150;
-    sunAt(S.view === 'whole' ? 0 : b.u, 0, S.view === 'whole' ? -500 : -60, S.view === 'whole' ? 1300 : 420);
+    const [sx, sz, size] = { whole: [0, -500, 1300], room: [b.u, -340, 620] }[S.view] || [b.u, -60, 420]; sunAt(sx, 0, sz, size);
   }
 
   // assembly controls
-  const showTime = () => { const i = Math.min(7, Math.floor(S.time)); $('time').value = S.time; if (i === S.lastStep) return; S.lastStep = i; $('timeOut').textContent = `${i + 1} of 8`; const p = $('stepText'); p.textContent = ''; const b = document.createElement('b'); b.textContent = STEPS[i][0] + '. '; p.append(b, STEPS[i][1]); if (S.mode === 'assembly') camStep(i); };
-  const setPlay = on => { S.play = on; $('play').textContent = on ? 'Pause' : S.time >= 7.99 ? 'Play again' : 'Play'; };
-  $('play').onclick = () => { if (S.time >= 7.99) S.time = 0; S.until = 8; setPlay(!S.play); };
+  const showTime = () => { const i = Math.min(LAST, Math.floor(S.time)); $('time').value = S.time; if (i === S.lastStep) return; S.lastStep = i; $('timeOut').textContent = `${i + 1} of ${LAST + 1}`; const p = $('stepText'); p.textContent = ''; const b = document.createElement('b'); b.textContent = STEPS[i][0] + '. '; p.append(b, STEPS[i][1]); if (S.mode === 'assembly') camStep(i); };
+  const setPlay = on => { S.play = on; $('play').textContent = on ? 'Pause' : S.time >= LAST + .99 ? 'Play again' : 'Play'; };
+  $('play').onclick = () => { if (S.time >= LAST + .99) S.time = 0; S.until = LAST + 1; setPlay(!S.play); };
   // Next and Back play one step and stop at its end
-  const playStep = i => { i = clamp(i, 0, 7); S.until = i + .995; S.time = calm ? S.until : i; setPlay(!calm); showTime(); };
+  const playStep = i => { i = clamp(i, 0, LAST); S.until = i + .995; S.time = calm ? S.until : i; setPlay(!calm); showTime(); };
   $('next').onclick = () => { playStep(Math.floor(S.time) + 1); };
   $('prev').onclick = () => { playStep(Math.floor(S.time) - 1); };
   $('time').oninput = e => { setPlay(false); S.time = +e.target.value; showTime(); };
@@ -305,7 +323,8 @@ function start(meshes, saved) {
     for (const n in A.nodes) { const g = A.nodes[n], tr = TRACK[n]; if (!tr) { g.visible = true; continue; } g.visible = t >= tr[0][0]; offsetAt(tr, t, g.userData.off); }
     rodG.visible = t >= 6; offsetAt(TRACK.rod, t, rodG.userData.off);
     A.flip.rotation.x = Math.PI * (1 - ease(clamp((t - 4) / .3, 0, 1)));
-    const roll = t > 7.55 ? Math.sin((t - 7.55) / .45 * Math.PI * 2) * 34 : 0; A.root.position.x = roll; A.setSpin(roll); sunAt(0, 0, 0, 330);
+    const roll = t > 8.66 ? Math.sin((t - 8.66) / .34 * Math.PI * 2) * 34 : 0; // it only drives once the battery is plugged in
+    A.root.position.x = roll; A.setSpin(roll); sunAt(0, 0, 0, 330);
   }
 
   // all parts
@@ -321,7 +340,7 @@ function start(meshes, saved) {
     if (!calm) S.roll += dt * 22; A.root.position.x = 0; A.setSpin(S.roll); const end = S.cut === 'end';
     for (const n of ['panel', 'panelScrew1', 'panelScrew2', 'pin1', 'pin3', 'nutB1', 'nutB2', 'coverScrew1', 'coverScrew2']) A.nodes[n].visible = end; // in front of the side cut
     for (const n of ['charger', 'xiao', 'driver', 'yoke2', 'panelScrew2', 'pin3', 'pin4', 'coverScrew2', 'coverScrew4', 'coverScrew6']) A.nodes[n].visible = !end && A.nodes[n].visible !== false || (!end && ['charger', 'xiao', 'driver', 'yoke2', 'pin4', 'coverScrew4', 'coverScrew6'].includes(n));
-    A.nodes.panel.visible = false; sunAt(0, 0, 0, 260);
+    A.nodes.cable.visible = A.nodes.plug1.visible = !end; A.nodes.pod.visible = A.nodes.panel.visible = false; sunAt(0, 0, 0, 260);
   }
 
   // -------------------------------------------------------------- frame loop

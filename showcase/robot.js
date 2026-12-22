@@ -1,5 +1,5 @@
 // The robot as a three.js object. Units: mm. Axes as in the CAD file: X along the rod, Y across (- = window, + = room), Z up.
-// makeRobot(meshes) returns { root, nodes, setRod(d), setSpin(x), pose() }.
+// makeRobot(meshes) returns { root, nodes, setRod(d), setSpin(x), hang(y, end), plugNear(), pose() }.
 const FIT = (() => {
   // same maths as cad/curtain_robot.py
   const C = 1.5, RT = 10, HALF = 6, ALPHA = 25 * Math.PI / 180, RW = 5, ZPIN = -3;
@@ -30,7 +30,7 @@ function makeRobot(meshes) {
   const M = makeRobot.mats ||= {
     shell: std(0xe4e3dd), cover: std(0xcfd2d3), hot: std(0xff7a1a, { roughness: .5 }), steel: std(0xbfc5cb, { metalness: .85, roughness: .32 }),
     brass: std(0xd2ab58, { metalness: .8, roughness: .35 }), rubber: std(0x17191c, { roughness: .95 }), pcb: std(0x0f6b46, { roughness: .5 }),
-    black: std(0x1b1d20), white: std(0xfafafa), cell: std(0x1f84d6, { roughness: .38 }), mark: std(0xffffff, { roughness: .9 }),
+    black: std(0x1b1d20), white: std(0xfafafa), cable: std(0x8f989f, { roughness: .7 }), cell: std(0x1f84d6, { roughness: .38 }), mark: std(0xffffff, { roughness: .9 }),
     edge: new T.LineBasicMaterial({ color: 0x2b3a46, transparent: true, opacity: .42 }), shellEdge: new T.LineBasicMaterial({ color: 0x2b3a46, transparent: true, opacity: .42 }),
     cut: new T.MeshBasicMaterial({ color: 0x1a6fb3, side: T.BackSide }),
   };
@@ -99,10 +99,26 @@ function makeRobot(meshes) {
     box(-11, -3, -13, -5.4, -7.2, -1.6, M.white), box(3, 11, -13, -5.4, -7.2, -1.6, M.white), box(-1.6, 1.6, -1.6, 1.6, -2.5, -1.6, M.black), box(6, 9, 1, 4, -3.2, -1.6, M.black));
   node('xiao', frame, [40, 19.3, -23.3], [104, 14, -30], box(0, 1.2, -8.9, 8.9, -10.5, 10.5, M.pcb), box(1.2, 4.4, -4.5, 4.5, -10.6, -3.3, M.steel), box(1.2, 3, -6, 6, -2, 9.5, M.steel));
   node('driver', frame, [32.35, 35.08, 0], [84, 34, -44], box(-6.35, 6.35, -5.08, 5.08, -1, .6, M.pcb), box(-1.5, 1.5, -1.5, 1.5, -2, -1, M.black));
-  const cellBody = solid(geo('cell', () => new T.CylinderGeometry(9.2, 9.2, 69, 40).rotateZ(Math.PI / 2)), M.cell);
-  const cap = solid(geo('cap', () => new T.CylinderGeometry(8.2, 8.2, 69.5, 40).rotateZ(Math.PI / 2)), M.steel), band = solid(geo('cband', () => new T.CylinderGeometry(9.26, 9.26, 7, 40).rotateZ(Math.PI / 2)), M.white);
-  band.position.x = 25;
-  node('cell', frame, [-1.5, 33, -24], [-8, 74, -88], cellBody, cap, band);
+
+  // battery cable: a short piece while the robot is built, the real length on a curtain
+  const tube = (pts, n) => new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p)), false, 'centripetal'), n, 2.55, 14);
+  const END = [45, 64, -40], shortCable = solid(geo('cable', () => tube([[45, 37, -5], [45, 44, -5], [45, 57, -9], [45, 63, -22], END], 40)), M.cable);
+  const longCable = new T.Group(); longCable.visible = false;
+  node('cable', frame, [0, 0, 0], [0, 46, 0], shortCable, longCable);
+  node('plug1', frame, END, [0, 46, -16], box(-7.75, 7.75, -2.6, 2.6, -10, 0, M.black));
+
+  // battery box, in its own frame as in the CAD file: Z up, origin on the cell's axis at the outer floor, -Y = the curtain
+  const upright = (r, z0, z1, mat, x = 0, y = 0) => { const m = solid(geo(`z${r},${(z1 - z0).toFixed(2)}`, () => new T.CylinderGeometry(r, r, z1 - z0, 40).rotateX(Math.PI / 2)), mat); m.position.set(x, y, (z0 + z1) / 2); return m; };
+  const NEAR = [45, 64, -194], pod = node('pod', root, NEAR, [-285, -74, 56]), ntc = new T.Group();
+  node('box', pod, [0, 0, 0], [0, 0, 0], cad('battery_box', M.shell));
+  node('cell', pod, [0, 0, 2.5], [0, 0, 80], upright(9.2, 0, 69, M.cell), upright(8.2, -.25, 69.25, M.steel), upright(9.26, 56, 63, M.white));
+  ntc.rotation.z = Math.PI / 4; ntc.add(box(9, 11.6, -1.6, 1.6, 40, 45, M.black));
+  node('ntc', pod, [0, 0, 0], [11, 11, 80], ntc);
+  node('fuse', pod, [6, 0, 0], [0, 0, 88], upright(1.4, 79, 86.1, M.pcb));
+  node('cap', pod, [0, 0, 99], [0, 0, 92], cad('battery_cap', M.cover));
+  node('plug2', pod, [0, 0, 0], [0, 0, 92], upright(2.55, 90, 134, M.cable), box(-7.75, 7.75, -2.6, 2.6, 134, 144, M.black));
+  [-1, 1].forEach((s, i) => node('capScrew' + (i + 1), pod, [s * 8.9, -s * 8.9, 102], [0, 0, 112], screw(12, [0, 0, 1])));
+  [8, 78].forEach((z, i) => node('clip' + (i + 1), pod, [0, -17, z], [0, -24, 0], cad('cable_clip', M.hot)));
 
   // cover with the spring preload
   const cov = node('cover', frame, [0, 0, 0], [0, 0, -158], cad('cover', M.cover, true));
@@ -158,6 +174,16 @@ function makeRobot(meshes) {
       root.position.z = -s.zRod; pivot.rotation.y = -s.angle;
       for (const y of yokes) { y.y.userData.home.z = s.zAxle; y.L.visible = f.yoke === 'L'; y.S.visible = f.yoke === 'S'; }
     },
+    // battery box on a curtain. y(z): where the fabric is, end: lower end of the box, both seen from the rod's axis. The cable goes over the hem and down
+    hang(y, end) {
+      const z = R.fit.zRod, top = end + 154, x = 30, on = h => [x, y(h) + 2.7, h + z], axis = y(end + 50) + 19.6;
+      const pts = [[45, 37, -5], [45, 46, -5], [44, 58, -6.5], [42, 68, -11.5], [39, 74, -22], [35, y(-66) + 4, -66 + z], ...[-110, -170, -230, -290, -350, -410].filter(h => h > top + 60).map(on), on(top + 60), [x, axis - 3, top + 14 + z], [x, axis, top + z]];
+      longCable.clear(); longCable.add(solid(tube(pts, 150), M.cable)); longCable.visible = true; shortCable.visible = false;
+      for (let h = -108; h > top + 60; h -= 123) { const c = cad('cable_clip', M.hot); c.position.set(...on(h)); longCable.add(c); }
+      nodes.plug1.userData.home.set(x, axis, top + z); pod.userData.home.set(x, axis, end + z);
+      pod.rotation.x = -Math.asin((y(end + 90) - y(end + 8)) / 82);
+    },
+    plugNear() { longCable.visible = false; shortCable.visible = true; nodes.plug1.userData.home.set(...END); pod.userData.home.set(...NEAR); pod.rotation.x = 0; },
     setSpin(x) { spin.rotation.y = -x / 11.35; for (const y of yokes) y.turn.rotation.y = x / R.fit.idlerR; },
     pose() {
       for (const n in nodes) {

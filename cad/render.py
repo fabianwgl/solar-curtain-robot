@@ -5,6 +5,7 @@
 """Off-screen pictures of the curtain robot (no window opens).
 
     uv run cad/render.py            # writes PNGs to cad/out/
+    uv run cad/render.py battery    # only the pictures whose name contains "battery"
 """
 from __future__ import annotations
 
@@ -30,6 +31,8 @@ COLORS = {
     "cell": (0.20, 0.55, 0.88), "charger": (0.10, 0.50, 0.28), "xiao": (0.10, 0.50, 0.28),
     "driver": (0.10, 0.50, 0.28), "panel_frame": (0.78, 0.78, 0.76), "panel": (0.07, 0.10, 0.32),
     "cup": (0.96, 0.58, 0.12), "spring": (0.72, 0.72, 0.75), "bearing": (0.72, 0.72, 0.75),
+    "battery": (0.93, 0.93, 0.90), "clip": (0.96, 0.58, 0.12), "cable": (0.72, 0.72, 0.74), "plug": (0.15, 0.15, 0.16),
+    "ntc": (0.15, 0.15, 0.16), "tie": (0.15, 0.15, 0.16), "fuse": (0.10, 0.50, 0.28), "cap_screw": (0.72, 0.72, 0.75),
 }
 
 
@@ -133,24 +136,37 @@ def render(scenes, path, size=(1800, 1100), position=(1, -1, 0.6), focus=None, p
 
 def main():
     OUT.mkdir(exist_ok=True)
+    only = sys.argv[1] if len(sys.argv) > 1 else ""
     b = cr.Build()
     p25, _ = b.placed(25.0)
+
+    def shot(name, scenes, **kw):
+        if only in name:
+            render(scenes, OUT / f"{name}.png", **kw)
+
     # 1. whole robot on a 25 mm rod, seen from the room side
-    render([(p25, (0, 0, 0), {}, [])], OUT / "view_room_side_25mm.png", position=(0.8, 1.0, 0.55), zoom=1.6)
+    shot("view_room_side_25mm", [(p25, (0, 0, 0), {}, [])], position=(0.8, 1.0, 0.55), zoom=1.6)
     # 2. same, from the window side (solar panel)
-    render([(p25, (0, 0, 0), {}, [])], OUT / "view_window_side_25mm.png", position=(-0.8, -1.0, 0.45), zoom=1.6)
+    shot("view_window_side_25mm", [(p25, (0, 0, 0), {}, [])], position=(-0.8, -1.0, 0.45), zoom=1.6)
     # 3. inside: body and cover see-through, from below on the room side
-    render([(p25, (0, 0, 0), {"body": 0.18, "cover": 0.12}, ["panel"])], OUT / "view_inside_25mm.png",
-           position=(0.5, 1.0, -0.75), zoom=1.6)
+    shot("view_inside_25mm", [(p25, (0, 0, 0), {"body": 0.18, "cover": 0.12}, ["panel"])], position=(0.5, 1.0, -0.75), zoom=1.6)
     # 4. three rod sizes, looking along the rod
     scenes = []
     for i, d in enumerate((15.0, 25.0, 40.0)):
         parts, _ = b.placed(d)
         scenes.append((parts, (0, (i - 1) * 130.0, 0), {}, []))
-    render(scenes, OUT / "view_rods_15_25_40mm.png", size=(2000, 1000), position=(1.0, 0.0, 0.0), zoom=1.9)
+    shot("view_rods_15_25_40mm", scenes, size=(2000, 1000), position=(1.0, 0.0, 0.0), zoom=1.9)
     # 5. side view (along Y), body see-through: arm, roller, springs
-    render([(p25, (0, 0, 0), {"body": 0.15, "cover": 0.4}, ["panel", "cell", "xiao", "charger", "driver"])],
-           OUT / "view_side_25mm.png", size=(2000, 1000), position=(0.0, 1.0, 0.0), zoom=1.6)
+    shot("view_side_25mm", [(p25, (0, 0, 0), {"body": 0.15, "cover": 0.4}, ["panel", "cable", "tie_wall", "xiao", "charger", "driver"])],
+         size=(2000, 1000), position=(0.0, 1.0, 0.0), zoom=1.6)
+    # 6. battery box, from the room side: closed, cut open, taken apart. 7. its back with the rail and the two clips
+    half = cr.box(-60, 60, 0, 60, -10, 200)
+    opened = {k: (v.cut(half) if k in ("battery_box", "battery_cap") else v) for k, v in b.pod.items() if k != "cap_screw_1"}
+    lift = {"battery_cap": 78, "cap_screw": 104, "cable_pod": 78, "tie_pod": 78, "plug": 78, "cell": 74, "ntc": 74, "fuse": 80}
+    apart = {k: v.translate(cr.V(0, 0, next((z for n, z in lift.items() if k.startswith(n)), 0))) for k, v in b.pod.items()}
+    shot("view_battery_box", [(b.pod, (70, 0, 0), {}, []), (opened, (0, 0, 0), {}, []), (apart, (-75, 0, 0), {}, [])],
+         size=(1600, 1500), position=(-0.35, 1.0, 0.35), zoom=1.12)
+    shot("view_battery_clips", [(b.pod, (0, 0, 0), {}, [])], size=(1000, 1500), position=(-0.8, -1.0, 0.35), zoom=1.4)
 
 
 if __name__ == "__main__":

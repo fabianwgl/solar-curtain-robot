@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Push force, traction, motor operating point, energy budget, solar yield and
-charge-temperature window for the solar curtain robot.
+"""Push force, traction, motor operating point, energy budget, solar yield,
+charge-temperature window and battery box for the solar curtain robot.
 
 Run:  python3 calc/budget.py > docs/calculations.md
 
@@ -13,7 +13,7 @@ import math
 G = 9.81
 
 # ---------------------------------------------------------------- inputs
-CURTAIN_KG = 1.0            # design load: a light curtain
+LOAD_KG = 1.0               # design load on the rings: a light curtain with the battery box on it
 MU_RING_LOW, MU_RING_HIGH = 0.2, 0.6   # [EST] rings on painted metal rod. Nylon on steel 0.4 (tables); steel on steel dry higher
 ROBOT_DRAG_N = 1.0          # [EST] rolling drag of the robot itself (idlers + roller under ~20 N clamp)
 MARGIN = 1.5                # design margin on push force
@@ -71,6 +71,23 @@ I_TS_UA = 38.0              # [DS] ITSMR typ
 V_HOT, V_COLD = 0.115, 1.0075   # [DS] typ trip voltages
 NTC_R25, NTC_B = 10_000.0, 3435.0   # [DS] the NTC the chip is built for
 CELL_CHARGE_C = (0, 45)     # [DS] Samsung INR18650-35E: charge 0 to 45 C (typical Li-ion limit)
+V_BUTTON = 0.090            # [DS] below this the charger takes the pin for a pressed off-button
+
+# battery box: the cell hangs on a cable on the room side of the curtain
+CABLE_MAX_M = 1.0
+FLOOR_M, SPARE_M = 1.6, 1.8 # the box must end this high above the floor; cable length = height of the rod minus SPARE_M
+BELOW_ROD_M, BELOW_CABLE_M = 0.030, 0.154   # cable hole under the rod's axis; plug, pigtail and box under the end of the cable
+R_CORE = 0.039              # [DS] ohm per m of one 0.5 mm2 core (LiYY 4 x 0.5). The 20 AWG cores of the USB cable have 0.034
+R_NTC_CORE = 0.237          # [DS] ohm per m of one 28 AWG core
+R_FUSE = 0.0295             # [DS] Littelfuse PICO II, 3 A, cold
+R_PLUG = 0.0012             # [DS] Amass XT30(2+2), one contact
+R_CELL = 0.11               # [EST] cell, its protection circuit and leads
+V_LIMIT_V1, V_LIMIT = 3.35, 3.45    # firmware: no move below this resting voltage (v1: cell inside the robot; now)
+BOX_G = {"cell": 48, "printed box and cap": 30, "1 m of cable": 38, "plug, fuse, screws, 8 clips": 8}     # [EST]
+BOX_DEPTH, BOX_OFF = 24.0, 5.0      # mm: depth of the box, and its distance from the fabric (cad/curtain_robot.py)
+CLIP_RI, CLIP_T, CLIP_W, CLIP_ARM, WRAPPED_R = 2.95, 1.3, 12.0, 120.0, 3.05     # mm, deg: clip, and cable + fabric (same file)
+MU_CLIP = 0.3               # [EST] printed clip on fabric
+PETG_E, PETG_YIELD = 1700.0, 3.5    # [DS] Prusament PETG V0: MPa, % stretch at yield
 
 
 def ntc_temp(r, r25=NTC_R25, b=NTC_B):
@@ -103,12 +120,13 @@ def main():
     p("A later review found some of these numbers too optimistic: see \"Known issues\" in the README.\n")
 
     # ---- push force
-    w = CURTAIN_KG * G
+    w = LOAD_KG * G
+    box_kg = sum(BOX_G.values()) / 1000.0
     f_low, f_high = MU_RING_LOW * w, MU_RING_HIGH * w
     f_typ = f_high + ROBOT_DRAG_N
     f_design = f_typ * MARGIN
     p("## 1. Push force\n")
-    p(f"- Curtain {CURTAIN_KG:.1f} kg (a light curtain) = {w:.1f} N on the rod.")
+    p(f"- Load on the rings {LOAD_KG:.1f} kg = {w:.1f} N on the rod: a light curtain of up to {LOAD_KG - box_kg:.2f} kg plus the battery box with its cable, {box_kg:.2f} kg [EST].")
     p(f"- Ring friction coefficient {MU_RING_LOW}-{MU_RING_HIGH} [EST] gives {f_low:.1f}-{f_high:.1f} N to slide the rings.")
     p(f"- Robot's own rolling drag {ROBOT_DRAG_N:.1f} N [EST]. Worst case to move: **{f_typ:.1f} N**.")
     p(f"- Design push force with x{MARGIN} margin: **{f_design:.1f} N**.\n")
@@ -205,22 +223,52 @@ def main():
     p(f"- bq25185 with its standard 10 k / B3435 NTC: bias {I_TS_UA:.0f} uA, trips at {V_HOT} V and {V_COLD} V [DS]")
     p(f"  = {r_hot / 1000:.2f} k and {r_cold / 1000:.1f} k = charging stops above **{t_hot:.0f} C** and below **{t_cold:.0f} C** (calculated).")
     p(f"- Gap: hardware allows charging between {CELL_CHARGE_C[1]} and {t_hot:.0f} C. Firmware closes it: every 5 min or less it reads the same NTC on the cell and pulls the charger's /CE pin high at {CELL_CHARGE_C[1]} C and above. Not tested on hardware; the chip's reading error is worth about +-2 C here [EST].")
-    # optional NTC swap
+    t_button = ntc_temp(V_BUTTON / (I_TS_UA * 1e-6))
     r25, b, rs = 6800.0, 4200.0, 220.0
-    def r_at(tc):
-        return r25 * math.exp(b * (1 / (tc + 273.15) - 1 / 298.15)) + rs
-    lo, hi = -20.0, 80.0
-    # solve temps where r_at == r_hot / r_cold
-    def solve(target):
-        a, c_ = lo, hi
-        for _ in range(60):
-            m = (a + c_) / 2
-            if r_at(m) > target:
-                a = m
-            else:
-                c_ = m
-        return (a + c_) / 2
-    p(f"- Option (not tested): a 6.8 k / B4200 NTC plus {rs:.0f} ohm in series moves the hardware window to {solve(r_cold):.0f} to {solve(r_hot):.0f} C (calculated).\n")
+    t_swap = 1.0 / (1.0 / 298.15 + math.log((V_BUTTON / (I_TS_UA * 1e-6) - rs) / r25) / b) - 273.15
+    p(f"- An NTC that makes the charger itself stop at 45 C (6.8 k / B4200 plus {rs:.0f} ohm) is no longer planned: from {t_swap:.0f} C its voltage is below {V_BUTTON * 1000:.0f} mV, which the charger takes for a pressed off-button [DS]. The standard NTC gets there at {t_button:.0f} C.\n")
+
+    # ---- battery box
+    p("## 7. Battery box and cable\n")
+    p("Only the cell has the 45 C limit, so only the cell leaves the robot: it hangs in a box on the room side of the curtain, in its shade.\n")
+    r_extra = 2 * CABLE_MAX_M * R_CORE + 2 * R_PLUG + R_FUSE
+    p(f"Loss, there and back, with {CABLE_MAX_M:.0f} m of cable: two 0.5 mm2 cores {2000 * CABLE_MAX_M * R_CORE:.0f} mohm [DS], plug {2000 * R_PLUG:.1f} mohm [DS], fuse {1000 * R_FUSE:.1f} mohm [DS] = **{1000 * r_extra:.0f} mohm**.\n")
+    _, i_move, _, _ = motor_point(3.7, f_typ * r_m)
+    p("| When | Current | Voltage lost |")
+    p("|---|---|---|")
+    for what, amps in (("Moving, worst-case load", i_move), ("Stalled, full cell", I_STALL_NOM_A * 4.2 / V_NOM), ("Charging in full sun", PANEL_IMP_MA / 1000)):
+        p(f"| {what} | {amps:.2f} A | {amps * r_extra * 1000:.0f} mV |")
+    def sag(v, r):
+        return v - (I_STALL_NOM_A * v / V_NOM + MOVE_MCU_MA / 1000) * (R_CELL + r)
+    p(f"\n- Lowest voltage at which the firmware still moves: {V_LIMIT} V instead of {V_LIMIT_V1} V. A stall then pulls the charger's battery pin down to {sag(V_LIMIT, r_extra):.2f} V, as before the cable ({sag(V_LIMIT_V1, 0):.2f} V) [EST]. The firmware stops at 3.10 V, the charger cuts off at 3.0 V [DS].")
+    r45 = NTC_R25 * math.exp(NTC_B * (1 / 318.15 - 1 / 298.15))
+    slope = I_TS_UA * 1e-6 * r45 * NTC_B / 318.15 ** 2
+    p(f"- The NTC has two thin wires of its own. On the battery's minus wire the charging current would make it read {PANEL_IMP_MA / 1000 * CABLE_MAX_M * R_CORE / slope:.0f} C too cold at 45 C. Its own wires add {2 * CABLE_MAX_M * R_NTC_CORE:.1f} ohm to {r45 / 1000:.1f} kohm: nothing.")
+    p("- Fuse 3 A: carries 3 A for at least 4 h, opens within 0.3 s at 8.25 A [DS]. It protects the cable, the cell's own circuit protects the cell.")
+    p(f"- Weight: {', '.join(f'{k} {v} g' for k, v in BOX_G.items())} = **{sum(BOX_G.values())} g** [EST].")
+    # heat balance per area: back (fabric across an air gap), two sides (warm air rising along the curtain), front (room)
+    def box_c(room, fabric):
+        h_back, h_free = 9.5, 9.0       # W/m2K, radiation + air [EST]
+        return (h_back * fabric + 2 * h_free * (room + 5) + h_free * room) / (h_back + 3 * h_free)
+    p(f"- Temperature [EST]: with 27 C in the room and the sunlit curtain at 45 C the box settles at about **{box_c(27, 45):.0f} C**; with 35 C and 55 C at about {box_c(35, 55):.0f} C. The NTC and the 45 C stop stay for days that are worse.")
+    p(f"- Shade: the box stands out {BOX_DEPTH + BOX_OFF:.0f} mm from the fabric. {(BOX_DEPTH + BOX_OFF) * math.tan(math.radians(60)):.0f} mm behind the curtain's edge the sun misses it up to 60 degrees from the side.")
+    ends_at = SPARE_M - BELOW_ROD_M - BELOW_CABLE_M
+    assert ends_at >= FLOOR_M
+    p(f"- Length: at most the rod's height above the floor minus {SPARE_M} m, and never more than {CABLE_MAX_M:.0f} m. The plug and the box add {BELOW_CABLE_M * 1000:.0f} mm below the cable, so the box ends {ends_at:.2f} m or more above the floor.")
+    # clip: each arm is a curved beam, fixed at the back, pushed open at its end
+    rm, arm = CLIP_RI + CLIP_T / 2, math.radians(CLIP_ARM)
+    n = 2000
+    integral = sum((math.cos((k + 0.5) * arm / n) - math.cos(arm)) ** 2 for k in range(n)) * arm / n
+    open_mm = WRAPPED_R + CLIP_T / 2 - rm * math.sin(math.pi - arm)
+    force = open_mm * PETG_E * CLIP_W * CLIP_T ** 3 / 12 / (rm ** 3 * integral)
+    strain = (1 - math.cos(arm)) * force * rm * CLIP_T / 2 / (PETG_E * CLIP_W * CLIP_T ** 3 / 12) * 100
+    # pushing it on: the round ends of the arms slide over the cable; phi = angle between the push and the contact
+    push = 0.0
+    for tenth in range(300, 901):
+        phi = math.radians(tenth / 10)
+        arm_n = max(0.0, (WRAPPED_R + CLIP_T / 2) * math.sin(phi) - rm * math.sin(math.pi - arm)) * force / open_mm
+        push = max(push, 2 * arm_n * (1 / math.tan(phi) + MU_CLIP))
+    p(f"- Clip: each arm opens {open_mm:.1f} mm to pass over cable and fabric. That stretches it {strain:.1f} % (PETG V0 yields at {PETG_YIELD} % [DS]). Pushing it on or pulling it off takes about {push:.0f} N [EST].\n")
     print("\n".join(out))
 
 

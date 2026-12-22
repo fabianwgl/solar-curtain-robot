@@ -117,10 +117,10 @@ int main() {
   CHECK(batteryState(B::Normal, 3499) == B::Low);
   CHECK(batteryState(B::Low, 3550) == B::Low);
   CHECK(batteryState(B::Low, 3600) == B::Normal);
-  CHECK(batteryState(B::Low, 3349) == B::Critical);
+  CHECK(batteryState(B::Low, 3449) == B::Critical);
   CHECK(batteryState(B::Normal, 3300) == B::Critical);
-  CHECK(batteryState(B::Critical, 3440) == B::Critical);
-  CHECK(batteryState(B::Critical, 3450) == B::Low);
+  CHECK(batteryState(B::Critical, 3540) == B::Critical);
+  CHECK(batteryState(B::Critical, 3550) == B::Low);
   CHECK(batteryState(B::Critical, 3700) == B::Normal);
 
   // charge temperature gate: 0..45 degC, back on 3 degC inside

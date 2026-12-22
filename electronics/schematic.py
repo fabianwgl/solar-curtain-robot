@@ -25,23 +25,27 @@ PARTS = {
     "U2": "Adafruit bq25185 charger (#6091)",
     "U3": "Pololu DRV8838 driver carrier (#2990)",
     "M1": "Pololu 298:1 HPCB 6 V gearmotor with encoder (#5199), 6-pin JST SH",
-    "BT1": "18650 Li-ion pack with protection circuit, JST-PH",
+    "BT1": "18650 Li-ion pack with protection circuit, in the battery box",
+    "F1": "Fuse 3 A, axial (Littelfuse PICO II 0251003), in the plus lead next to the cell",
+    "J1": "Plug XT30(2+2): female half on the battery box, male half on the cable",
     "PV1": "Solar panel 6 V 1 W, 110 x 60 mm",
     "RT1": "NTC 10 k, B 3435, taped to the cell",
     "SW1": "Push button (6 x 6 mm tact switch)",
-    "R1": "2.2 M", "R2": "2.2 M", "R3": "2.2 M", "R4": "1 M",
+    "R1": "2.2 M", "R2": "2.2 M", "R3": "2.2 M", "R4": "1 M", "R5": "10 k",
     "C1": "100 nF", "C2": "100 nF", "C4": "100 nF", "C3": "47 uF, 16 V or more, low-ESR, polarised (+ to VSYS), at the driver",
 }
 
 # net -> list of (part, pin)
 NETS = {
     "VPANEL": [("PV1", "+"), ("U2", "DCIN+"), ("R3", "1")],
-    "VBAT": [("BT1", "+"), ("U2", "BATT+"), ("U2", "BATT pad"), ("R1", "1")],
+    "VCELL": [("BT1", "+"), ("F1", "1")],
+    "VBAT": [("F1", "2"), ("J1", "+"), ("U2", "BATT+"), ("U2", "BATT pad"), ("R1", "1")],
     "VSYS": [("U2", "LOAD+"), ("U1", "BAT+ pad"), ("U3", "VM"), ("C3", "+")],
-    "GND": [("PV1", "-"), ("U2", "DCIN-"), ("BT1", "-"), ("U2", "BATT-"), ("U2", "LOAD-"),
-            ("RT1", "2"), ("U1", "BAT- pad"), ("U1", "GND"), ("U3", "GND"), ("M1", "1 GND"), ("R2", "2"),
+    "GND": [("PV1", "-"), ("U2", "DCIN-"), ("BT1", "-"), ("J1", "-"), ("U2", "BATT-"), ("U2", "LOAD-"),
+            ("RT1", "2"), ("J1", "2"), ("U2", "GND pad"), ("U1", "BAT- pad"), ("U1", "GND"), ("U3", "GND"), ("M1", "1 GND"), ("R2", "2"),
             ("R4", "2"), ("C1", "2"), ("C2", "2"), ("C3", "-"), ("SW1", "2"), ("C4", "2")],
-    "NTC": [("RT1", "1"), ("U2", "TH"), ("U1", "GPIO4 pad")],
+    "NTC": [("RT1", "1"), ("J1", "1"), ("U2", "TH"), ("R5", "1")],
+    "NTC_ADC": [("R5", "2"), ("U1", "GPIO4 pad")],
     "VBAT_SENSE": [("R1", "2"), ("R2", "1"), ("C1", "1"), ("U1", "D0 / GPIO0")],
     "VPANEL_SENSE": [("R3", "2"), ("R4", "1"), ("C2", "1"), ("U1", "D2 / GPIO2")],
     "BUTTON": [("SW1", "1"), ("C4", "1"), ("U1", "D1 / GPIO1")],
@@ -78,11 +82,20 @@ XIAO_PINS = [
     ("D8", "GPIO19", "ENC_A", "in, interrupt", "Encoder channel A"),
     ("D9", "GPIO20", "ENC_B", "in, interrupt", "Encoder channel B"),
     ("D10", "GPIO18", "CHG_STAT", "in", "Low while charging, and also after a latched fault or the expired 6 h timer (charger S2)"),
-    ("GPIO4 pad (back, MTMS)", "GPIO4 (ADC1_CH4)", "NTC", "analog in",
-     "Cell temperature: the charger feeds 38 uA through the NTC while the panel powers it"),
+    ("GPIO4 pad (back, MTMS)", "GPIO4 (ADC1_CH4)", "NTC_ADC", "analog in",
+     "Cell temperature: the charger feeds 38 uA through the NTC while the panel powers it. R5 protects the pin if a pinched cable joins the NTC wire and the battery"),
     ("GND", "-", "GND", "power", "Ground"),
     ("5V, 3V3", "-", "not connected", "-", "USB-C stays free for flashing and slow charging"),
     ("User LED", "GPIO15", "(on board)", "out", "Status blink"),
+]
+
+
+# the four cores of the battery cable: core, size, in the battery box, plug J1, in the robot
+CABLE = [
+    ("Thick, plus", "0.5 mm2 (20 AWG)", "cell plus, through the fuse F1", "+", "charger BATT plug, plus"),
+    ("Thick, minus", "0.5 mm2 (20 AWG)", "cell minus", "-", "charger BATT plug, minus"),
+    ("Thin 1", "28 AWG or thicker", "NTC", "1", "charger TH pad"),
+    ("Thin 2", "28 AWG or thicker", "NTC, other leg", "2", "a GND pad of the charger, on its own: not together with the thick minus"),
 ]
 
 
@@ -112,6 +125,7 @@ class Sheet:
         self.ax.set_aspect("equal")
         self.ax.axis("off")
         self.pins = {}
+        self.far = {}
         self.drawn = set()
 
     def block(self, ref, x, y, w, h, title, left=(), right=(), top=(), title_below=False):
@@ -137,11 +151,21 @@ class Sheet:
             lx, ly = label_at or ((xs[0] + xs[1]) / 2, ys[0])
             self.ax.text(lx, ly + 0.9, label, ha="center", va="bottom", fontsize=8, color=color)
 
+    def plug(self, ref, x, y0, y1, pins, title):
+        """Plug with two halves: wires arrive on the left at pins[], leave on the right at far[]."""
+        for dx in (0, 2.1):
+            self.ax.add_patch(FancyBboxPatch((x + dx, y0), 1.9, y1 - y0, boxstyle="round,pad=0,rounding_size=0.5", fc="#d9d4c4", ec=INK, lw=1.4, zorder=3))
+        self.ax.text(x + 2, y1 + 1.0, f"{ref}  {title}", ha="center", va="bottom", fontsize=9.5, weight="bold", color=INK,
+                     bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none"), zorder=3)
+        for name, py in pins:
+            self.pins[(ref, name)] = (x, py, "L")
+            self.far[(ref, name)] = (x + 4, py)
+
     def connect(self, net, a, b, via=(), color=SIG, label=True, label_at=None):
-        """Wire from pin a to pin b through optional corner points."""
+        """Wire from pin a (of a plug: from its far side) to pin b through optional corner points."""
         assert a in NETS_OF and NETS_OF[a] == net, (a, net)
         assert b in NETS_OF and NETS_OF[b] == net, (b, net)
-        pa, pb = self.pins[a][:2], self.pins[b][:2]
+        pa, pb = self.far.get(a, self.pins[a][:2]), self.pins[b][:2]
         self.wire(net, [pa, *via, pb], color, net if label is True else label or None, label_at)
         self.drawn.update((a, b))
 
@@ -203,6 +227,8 @@ class Sheet:
             return (x, y), (x + 8, y)
         if horizontal:
             self.ax.add_patch(Rectangle((x + 2, y - 1.2), 4, 2.4, fc="white", ec=INK, lw=1.4, zorder=3))
+            if ref.startswith("F"):  # fuse: the wire runs through the box
+                line([x + 2, x + 6], [y, y], 1.2)
             self.ax.plot([x, x + 2], [y, y], color=INK, lw=1.5)
             self.ax.plot([x + 6, x + 8], [y, y], color=INK, lw=1.5)
             self.ax.text(x + 4, y + 1.8, f"{ref} {value}", ha="center", va="bottom", fontsize=7.5)
@@ -230,10 +256,13 @@ def draw():
     s = Sheet()
     # blocks
     s.block("PV1", 4, 94, 26, 16, "Solar panel 6 V 1 W", right=[("+", 104), ("-", 98)])
-    s.block("BT1", 4, 64, 26, 16, "18650 pack + protection", right=[("+", 76), ("-", 68)])
-    s.block("RT1", 4, 40, 26, 12, "NTC 10 k (on the cell)", right=[("1", 48), ("2", 44)])
+    s.ax.add_patch(FancyBboxPatch((1.5, 34.5), 36.5, 52, boxstyle="round,pad=0,rounding_size=1.5", fc="#eef5fb", ec=SIG, lw=1.6, ls=(0, (5, 3)), zorder=0))
+    s.ax.text(1.5, 87.4, "BATTERY BOX, room side of the curtain", ha="left", va="bottom", fontsize=9, weight="bold", color=SIG)
+    s.block("BT1", 4, 64, 18, 16, "18650 pack", right=[("+", 76), ("-", 68)])
+    s.block("RT1", 4, 41, 18, 11, "NTC", right=[("1", 48), ("2", 44)])
+    s.plug("J1", 36, 41, 79, [("+", 76), ("-", 68), ("1", 48), ("2", 44)], "plug")
     s.block("U2", 52, 38, 34, 72, "Charger bq25185 (#6091)",
-            left=[("DCIN+", 104), ("DCIN-", 98), ("BATT+", 76), ("BATT-", 68), ("TH", 48)],
+            left=[("DCIN+", 104), ("DCIN-", 98), ("BATT+", 76), ("BATT-", 68), ("TH", 48), ("GND pad", 44)],
             right=[("LOAD+", 104), ("LOAD-", 98), ("BATT pad", 82), ("/CE", 74), ("S2", 68)])
     s.block("U1", 112, 38, 36, 76, "XIAO ESP32C6",
             left=[("BAT+ pad", 108), ("BAT- pad", 102), ("D0 / GPIO0", 94), ("D2 / GPIO2", 88),
@@ -247,10 +276,19 @@ def draw():
     # power
     s.connect("VPANEL", ("PV1", "+"), ("U2", "DCIN+"), color=PWR)
     s.connect("GND", ("PV1", "-"), ("U2", "DCIN-"), color=GNDC, label=False)
-    s.connect("VBAT", ("BT1", "+"), ("U2", "BATT+"), color=PWR)
-    s.connect("GND", ("BT1", "-"), ("U2", "BATT-"), color=GNDC, label=False)
-    s.connect("NTC", ("RT1", "1"), ("U2", "TH"))
-    s.flag("GND", ("RT1", "2"), 5)
+    a, b = s.two_pin("F1", 25, 76, value="3 A")
+    s.wire("VCELL", [s.pins[("BT1", "+")][:2], a], PWR)
+    s.wire("VBAT", [b, s.pins[("J1", "+")][:2]], PWR)
+    s.drawn.update({("BT1", "+"), ("F1", "1"), ("F1", "2")})
+    s.connect("GND", ("BT1", "-"), ("J1", "-"), color=GNDC, label=False)
+    s.connect("NTC", ("RT1", "1"), ("J1", "1"), label=False)
+    s.connect("GND", ("RT1", "2"), ("J1", "2"), color=GNDC, label=False)
+    # the cable
+    s.ax.add_patch(FancyBboxPatch((41, 41), 10, 39, boxstyle="round,pad=0,rounding_size=1.5", fc="#ececec", ec="none", zorder=0))
+    s.connect("VBAT", ("J1", "+"), ("U2", "BATT+"), color=PWR)
+    s.connect("GND", ("J1", "-"), ("U2", "BATT-"), color=GNDC, label=False)
+    s.connect("NTC", ("J1", "1"), ("U2", "TH"))
+    s.connect("GND", ("J1", "2"), ("U2", "GND pad"), color=GNDC, label=False)
     s.connect("VSYS", ("U2", "LOAD+"), ("U1", "BAT+ pad"), via=[(98, 104), (98, 108)], color=PWR, label_at=(92, 104))
     s.flag("GND", ("U2", "LOAD-"), 5)
     s.flag("GND", ("U1", "BAT- pad"), 5)
@@ -262,7 +300,11 @@ def draw():
     s.flag("VBAT_SENSE", ("U1", "D0 / GPIO0"), 4)
     s.flag("VPANEL_SENSE", ("U1", "D2 / GPIO2"), 4)
     s.flag("BUTTON", ("U1", "D1 / GPIO1"), 4)
-    s.flag("NTC", ("U1", "GPIO4 pad"), 4)
+    a, b = s.two_pin("R5", 95, 50)
+    s.free_tag("NTC", 94, 50, "left")
+    s.wire("NTC", [(94, 50), a])
+    s.wire("NTC_ADC", [b, s.pins[("U1", "GPIO4 pad")][:2]], label="NTC_ADC", label_at=(107.5, 50))
+    s.drawn.update({("R5", "1"), ("R5", "2"), ("U1", "GPIO4 pad")})
     # XIAO <-> driver, encoder
     s.connect("DRV_VCC", ("U1", "D5 / GPIO23"), ("U3", "VCC"), label="DRV_VCC 3.3 V")
     s.connect("MOT_PHASE", ("U1", "D3 / GPIO21"), ("U3", "PHASE"))
@@ -279,9 +321,11 @@ def draw():
     # voltages and currents (sources: docs/calculations.md, bq25185 datasheet, charger board schematic, firmware/src)
     s.spec(5.5, 102, "Rated 6 V, 167 mA\nin full sun\n110 x 60 mm")
     s.spec(5.5, 72, "3.0 V empty\n4.2 V full\n2200 mAh")
-    s.spec(5.5, 46, "25 C: 10 k, 0.38 V\n45 C: 4.8 k, 0.18 V")
+    s.spec(5.5, 46.5, "10 k, B 3435\non the cell", size=8)
+    s.spec(4, 37.6, "25 C: 10 k, 0.38 V\n45 C: 4.8 k, 0.18 V", size=8)
+    s.spec(46, 58, "cable\nup to\n1 m", INK, "center")
     s.spec(41, 103.2, "4-5 V charging", PWR, "center", "top")
-    s.spec(41, 75.2, "3.0-4.2 V", PWR, "center", "top")
+    s.spec(46, 75.2, "3.0-4.2 V", PWR, "center", "top", size=8)
     s.spec(105, 107.2, "3.0-4.5 V", PWR, "center", "top")
     s.spec(84.5, 53, "Use a 6 V panel only\nLOAD: up to 4.5 V in sun,\nelse the cell's voltage\nCharges to 4.2 V, max 0.5 A\nCuts the cell off at 3.0 V\nTH: 38 uA through the NTC", ha="right")
     s.spec(146.5, 50, "Logic 3.3 V\nWhole robot asleep:\n24 uA (datasheets)\nRadio: about 80 mA\n(estimate), peaks\nup to 354 mA", ha="right")
@@ -334,9 +378,9 @@ def draw():
     s.ax.plot([100, 105], [124.5, 124.5], color=PWR, lw=2.4); s.spec(106, 124.5, "power", INK, size=9.5)
     s.ax.plot([117, 122], [124.5, 124.5], color=SIG, lw=2.4); s.spec(123, 124.5, "signal, 3.3 V logic", INK, size=9.5)
     s.ax.plot([147, 152], [124.5, 124.5], color=GNDC, lw=2.4); s.spec(153, 124.5, "ground. Same net name = same wire", INK, size=9.5)
-    notes = ("Charger board changes: remove the green PWR LED, cut the TH jumper (the NTC goes on TH). Ground for the NTC: the LOAD- or BATT- pin.\n"
+    notes = ("Charger board changes: remove the green PWR LED, cut the TH jumper (the NTC goes on TH). The NTC has its own ground wire to a GND pad of that board.\n"
              "XIAO battery pads (back): minus is next to D8, plus is next to D5. C3 is polarised: plus to VSYS.\n"
-             "Not connected: U1 5V and 3V3; U2 S1, VS, IS; U3 VIN and SLEEP.  Design v1: see Known issues in the README before building.")
+             "Not connected: U1 5V and 3V3; U2 S1, VS, IS; U3 VIN and SLEEP.  Design v2: see Known issues in the README before building.")
     s.spec(100, 0.5, notes, INK, "center", size=9.5)
 
     missing = [n for n in seen if n not in s.drawn]
@@ -353,6 +397,10 @@ def write_tables():
     out += ["", "## Net list\n", "| Net | Connects |", "|---|---|"]
     for net, nodes in NETS.items():
         out.append(f"| {net} | " + ", ".join(f"{p} {pin}" for p, pin in nodes) + " |")
+    out += ["", "## Battery cable (up to 1 m)\n", "| Core | Size | In the battery box | Plug J1 | In the robot |", "|---|---|---|---|---|"]
+    out += [f"| {a} | {b} | {c} | {d} | {e} |" for a, b, c, d, e in CABLE]
+    out += ["", "The charger's BATT plug is a JST-PH and takes thin leads only: solder a short PH lead (up to 10 cm) to the thick cores inside the robot.",
+            "Never leave a USB plug on a battery cable: someone could push it into a charger."]
     out += ["", "## Not connected\n"]
     out += [f"- {ref}: {', '.join(pins)}" for ref, pins in NOT_CONNECTED.items()]
     out += ["", "## Parts on the schematic\n", "| Ref | Part |", "|---|---|"]

@@ -18,7 +18,7 @@ What the firmware speaks. The hub side does not exist yet: this is the contract 
 ## Request: status (JSON)
 
 ```json
-{"fw":"curtain-0.1.0","state":"idle","pos":100,"cal":1,"travel_mm":1042,"mv":3987,"panel_mv":5210,
+{"fw":"curtain-0.1.1","state":"idle","pos":100,"cal":1,"travel_mm":1042,"mv":3987,"panel_mv":5210,
  "temp_c":24.5,"cell_c":22.1,"charging":1,"charge_blocked":0,"battery":"ok",
  "last":{"by":"schedule","result":"reached","at":1797768000},"cmd":41,
  "button":{"n":3,"pos":0,"at":1797760000},"poll_s":300,"sched_v":7,"rssi":-61,

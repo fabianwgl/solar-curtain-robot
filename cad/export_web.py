@@ -8,7 +8,8 @@
 
 One JSON array, one part per line: {"name", "v": x,y,z in 1/100 mm, "t": triangle corner indices}.
 Corners are not shared between CAD faces, so smooth normals can be computed per face.
-Parts are in the body frame with the swing arm at mid travel; yokes, spool and spring cup are in their own frame.
+Parts are in the body frame with the swing arm at mid travel; yokes, spool, spring cup and the parts of the battery box
+are in their own frame.
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ def main():
     shapes = {
         "body": b.body, "cover": b.cover, "arm": b.arm, "roller": b.roller,
         "yoke_S": b.yoke_s, "yoke_L": b.yoke_l, "spool": b.spool, "cup": b.cup, "panel_frame": b.panel_frame,
+        "battery_box": b.pod["battery_box"], "battery_cap": cr.make_battery_cap(), "cable_clip": b.clip,
     }
     lines, total = [], 0
     for name, shape in shapes.items():

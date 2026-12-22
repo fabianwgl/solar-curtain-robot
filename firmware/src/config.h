@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-#define FW_VERSION "curtain-0.1.0"
+#define FW_VERSION "curtain-0.1.1"
 
 namespace tune {
 constexpr uint16_t CRUISE_MV = 3600;       // motor voltage for normal travel (PWM tracks the battery) [estimate]

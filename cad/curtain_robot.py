@@ -7,11 +7,13 @@
     uv run cad/curtain_robot.py                # build, check fit at 15/25/40 mm, export STL + STEP
     uv run cad/curtain_robot.py --rod 28       # also export an assembly for a 28 mm rod
     uv run cad/curtain_robot.py --check-only   # fit check only, no files
+    uv run cad/curtain_robot.py --cable 5.6 --fabric 0.8   # hole, rail and clips for another cable or a thicker curtain
 
 Frame: X along the rod, Y across it (-Y = window side, +Y = room side), Z up.
 Origin: drive roller axis with the swing arm at mid travel. Units: mm.
 
-v1, not printed yet. Bought-part sizes come from maker drawings (docs/parts.md).
+v2, not printed yet: the cell sits in its own box on the room side of the curtain, on a cable (section "battery box").
+Bought-part sizes come from maker drawings (docs/parts.md).
 """
 from __future__ import annotations
 
@@ -47,6 +49,9 @@ CHG_HOLE_DX, CHG_HOLE_DY = 26.67, 20.32
 XIAO_L, XIAO_W = 21.0, 17.8
 # Pololu DRV8838 carrier #2990: 0.5 x 0.4 in
 DRV_L, DRV_W = 12.7, 10.16
+# fuse in the battery box: Littelfuse PICO II 3 A (0251003). Plug: Amass XT30(2+2), both halves together (length estimated)
+FUSE_D, FUSE_L = 2.8, 7.11
+PLUG_W, PLUG_T, PLUG_L = 15.5, 5.2, 20.0
 # solar panel 6 V 1 W: 110 x 60 x 3 mm
 PANEL_L, PANEL_H, PANEL_T = 110.0, 60.0, 3.0
 
@@ -98,8 +103,24 @@ BUMP_X = 90.0               # outer face; must stick out further than the idler 
 BUMP_Y = 14.0               # half width
 BUMP_T = 3.0
 
+# battery box: hangs on the room side of the curtain, in its shade (docs/calculations.md, section 7).
+# Its own frame: Z up, origin on the cell's axis at the outer floor, -Y = the curtain, +Y = the room.
+CABLE_D = 5.1               # battery cable, 2 x 20 AWG + 2 x 28 AWG in one jacket (--cable for another one)
+FABRIC_T = 0.5              # curtain fabric under the clips (--fabric for another one)
+CABLE_X, CABLE_Z = 45.0, -5.0       # where the cable leaves the body, through the room-side wall
+POD_W, POD_R = 24.0, 4.0            # outside width and depth, corner radius
+POD_BORE = 19.4                     # for a cell of up to 18.5 mm
+POD_FLOOR = 2.0
+POD_CELL_ROOM, POD_WIRE_ROOM = 70.0, 27.0   # length for the cell, and above it for the fuse and the wires
+POD_H = POD_FLOOR + POD_CELL_ROOM + POD_WIRE_ROOM
+POD_SCREW = 8.9                     # cap screws: distance from the axis in X and in Y, in two opposite corners
+CAP_T = 3.0                         # cap plate, and the length of its spigot
+RAIL_OFF = 5.0                      # centre of the round rail behind the box: room for a clip, and an air gap to the warm fabric
+CLIP_W, CLIP_T = 12.0, 1.3
+CLIP_ARM = math.radians(120.0)      # each arm of the clip reaches this far around the rail or the cable
+CLIP_ZONES = (8.0, 78.0)            # lower edge of the two clips on the rail
+
 # parts placed inside
-CELL_Y, CELL_Z, CELL_X0 = 33.0, -24.0, -36.0
 CHG_CX, CHG_CY = 42.0, -12.0
 XIAO_X, XIAO_Y0 = 40.0, 10.4
 
@@ -308,10 +329,10 @@ def make_body():
     add.append(box(XIAO_X - 2.4, XIAO_X, XIAO_Y0 - 0.4, XIAO_Y0 + XIAO_W + 0.4, Z_FLOOR + 3.0, Z_IN_TOP))
     sub.append(box(XIAO_X - 3, XIAO_X + 1, XIAO_Y0 + 3.5, XIAO_Y0 + XIAO_W - 3.5, Z_FLOOR + 2, -16))
 
-    # battery hold-down fins
-    for x0, x1 in ((-34, -31), (22, 25)):
-        add.append(box(x0, x1, CELL_Y - 8.5, CELL_Y + 8.5, CELL_Z + 4.0, Z_IN_TOP))
-        sub.append(cyl_x(CELL_D / 2 + 0.3, x0 - 1, x1 + 1, CELL_Y, CELL_Z))
+    # battery cable: hole in the room-side wall, funnel outside so that no edge rubs. A zip tie inside stops it from pulling out
+    r = CABLE_D / 2 + 0.3
+    sub.append(cyl_y(r, Y_IN1 - 1, BY1 + 1, CABLE_X, CABLE_Z))
+    sub.append(cq.Solid.makeCone(r, r + 1.2, 1.2, V(CABLE_X, BY1 - 1.2, CABLE_Z), V(0, 1, 0)))
 
     body = fuse(shell, *add)
     # opening in the top plate for roller, arm and motor
@@ -341,11 +362,7 @@ def make_cover():
         box(-24.5, -11.5, -11.5, 11.5, Z_FLOOR, Z_FLOOR + 15.0),                      # spring cup guide: holds the cup over 6 mm of preload
         box(BUTTON_XY[0] - 5, BUTTON_XY[0] + 5, BUTTON_XY[1] - 5, BUTTON_XY[1] + 5, Z_FLOOR, Z_FLOOR + 3.0),
     ]
-    for x0, x1 in ((-22, -19), (10, 13)):                                             # battery cradle ribs
-        add.append(box(x0, x1, CELL_Y - 9.5, CELL_Y + 9.5, Z_FLOOR, CELL_Z - 3.0))
     sub = []
-    for x0, x1 in ((-22, -19), (10, 13)):
-        sub.append(cyl_x(CELL_D / 2 + 0.3, x0 - 1, x1 + 1, CELL_Y, CELL_Z))
     for sy in (-1, 1):
         sub.append(cyl_z(4.95, Z_FLOOR + 2.6, Z_FLOOR + 16, SPRING_X, sy * SPRING_Y))  # cup bore
         sub.append(hex_z(5.7, Z_FLOOR - 0.2, Z_FLOOR + 2.7, SPRING_X, sy * SPRING_Y))  # M3 nut trap
@@ -423,11 +440,80 @@ def make_panel_frame(drop=0.0):
     return cut(fuse(*parts), *sub)
 
 
+# ------------------------------------------------------------------ battery box
+def rounded_square(w, r, z0, z1):
+    return cq.Workplane("XY").workplane(offset=z0).rect(w, w).extrude(z1 - z0).edges("|Z").fillet(r).val()
+
+
+def make_battery_box():
+    """Tube for the cell, open at the top. The round rail on its back is as thick as the cable, so the same clips fit both."""
+    rail_y, rail_r = -(POD_W / 2 + RAIL_OFF), CABLE_D / 2
+    add = [box(-1.2, 1.2, rail_y, -POD_W / 2 + 0.5, 0, POD_H), cyl_z(rail_r, 0, POD_H, 0, rail_y)]
+    gap = FABRIC_T + 0.5
+    for z in CLIP_ZONES:                    # each clip sits between two collars, so the box cannot slide down; the fabric dips in through the gaps
+        for z1 in (z - gap, z + CLIP_W + gap + 2.8):
+            add.append(cq.Solid.makeCone(rail_r, rail_r + 2.0, 2.0, V(0, rail_y, z1 - 2.8), V(0, 0, 1)))    # 45 degrees: no support
+            add.append(cyl_z(rail_r + 2.0, z1 - 0.8, z1, 0, rail_y))
+    ntc = box(0, POD_BORE / 2 + 3.0, -2.0, 2.0, POD_FLOOR + 20, POD_H + 1).rotate(V(0, 0, 0), V(0, 0, 1), 45)    # channel for the NTC and its wires
+    sub = [cyl_z(POD_BORE / 2, POD_FLOOR, POD_H + 1, 0, 0), ntc,
+           cyl_z(2.0, -1, POD_FLOOR + 1, 0, 0)]                                                            # lets gas out, and pushes the cell out
+    sub += [cyl_z(1.35, POD_H - 10, POD_H + 1, s * POD_SCREW, -s * POD_SCREW) for s in (-1, 1)]
+    return cut(fuse(rounded_square(POD_W, POD_R, 0, POD_H), *add), *sub)
+
+
+def make_battery_cap():
+    """Local frame: z = 0 on the rim of the box. A zip tie on the cable below the cap holds the cable."""
+    plate = cq.Workplane(obj=rounded_square(POD_W, POD_R, 0, CAP_T)).faces(">Z").edges().chamfer(0.8).val()
+    cap = fuse(plate, cyl_z(POD_BORE / 2 - 0.2, -CAP_T, 0, 0, 0))
+    return cut(cap, cyl_z(CABLE_D / 2 + 0.3, -CAP_T - 1, CAP_T + 1, 0, 0),
+               *[cyl_z(1.7, -1, CAP_T + 1, s * POD_SCREW, -s * POD_SCREW) for s in (-1, 1)])
+
+
+def make_clip():
+    """C-clip, pushed from the window side over the fabric and the cable (or the rail). Local frame: cable along Z, open towards +Y."""
+    ri = CABLE_D / 2 + FABRIC_T - 0.1       # pinches the fabric by 0.1 mm
+    ring = cut(cyl_z(ri + CLIP_T, 0, CLIP_W, 0, 0), cyl_z(ri, -1, CLIP_W + 1, 0, 0))
+    a, far = math.pi - CLIP_ARM, 4 * ri
+    wedge = cq.Face.makeFromWires(cq.Wire.makePolygon(
+        [V(0, 0, -1), V(far * math.sin(a), far * math.cos(a), -1), V(-far * math.sin(a), far * math.cos(a), -1)], close=True))
+    rm = ri + CLIP_T / 2
+    ends = [cyl_z(CLIP_T / 2, 0, CLIP_W, s * rm * math.sin(a), rm * math.cos(a)) for s in (-1, 1)]
+    return fuse(cut(ring, cq.Solid.extrudeLinear(wedge, V(0, 0, CLIP_W + 2))), *ends)
+
+
+def zip_tie():
+    """Closed around the battery cable. Local frame: cable along Z, tie from z = 0 to 3, its head towards +X."""
+    r = CABLE_D / 2
+    return cut(fuse(cyl_z(r + 1.3, 0, 3.0, 0, 0), box(r + 0.1, r + 4.7, -2.3, 2.3, -0.3, 3.3)), cyl_z(r, -1, 4, 0, 0))
+
+
+def pod_parts():
+    """The battery box with everything in it, in its own frame."""
+    rail_y, top = -(POD_W / 2 + RAIL_OFF), POD_H + CAP_T
+    parts = {
+        "battery_box": make_battery_box(), "battery_cap": make_battery_cap().translate(V(0, 0, POD_H)),
+        "cell": cyl_z(CELL_D / 2, POD_FLOOR + 0.5, POD_FLOOR + 0.5 + CELL_L, 0, 0),
+        "ntc": box(8.0, 11.6, -1.6, 1.6, 40, 45).rotate(V(0, 0, 0), V(0, 0, 1), 45).cut(cyl_z(CELL_D / 2, 39, 46, 0, 0)),
+        "fuse": cyl_z(FUSE_D / 2, POD_H - 20, POD_H - 20 + FUSE_L, 6.0, 0),
+        "cable_pod": cyl_z(CABLE_D / 2, POD_H - 9, top + 32, 0, 0),
+        "tie_pod": zip_tie().translate(V(0, 0, POD_H - CAP_T - 3.5)),
+        "plug": box(-PLUG_W / 2, PLUG_W / 2, -PLUG_T / 2, PLUG_T / 2, top + 32, top + 32 + PLUG_L),
+    }
+    for i, z in enumerate(CLIP_ZONES):
+        parts[f"clip_{i + 1}"] = make_clip().translate(V(0, rail_y, z))
+    for i, s in enumerate((-1, 1)):
+        parts[f"cap_screw_{i + 1}"] = fuse(cyl_z(1.5, top - 12, top, s * POD_SCREW, -s * POD_SCREW),
+                                           cyl_z(2.8, top, top + 2, s * POD_SCREW, -s * POD_SCREW))
+    return parts
+
+
 # ------------------------------------------------------------------ reference solids (bought parts)
 def ref_parts():
     y0 = CHEEK_A[1]
     refs = {
-        "cell": cyl_x(CELL_D / 2, CELL_X0, CELL_X0 + CELL_L, CELL_Y, CELL_Z),
+        "cable": cyl_y(CABLE_D / 2, 38.0, BY1 + 14.0, CABLE_X, CABLE_Z),       # the jacket ends inside, behind the zip tie
+        # behind the wall there is room for the head of the zip tie only towards the cover
+        "tie_wall": zip_tie().rotate(V(0, 0, 0), V(0, 1, 0), 90).rotate(V(0, 0, 0), V(0, 0, 1), 90).translate(V(CABLE_X, Y_IN1 - 3.5, CABLE_Z)),
         "charger": box(CHG_CX - CHG_L / 2, CHG_CX + CHG_L / 2, CHG_CY - CHG_W / 2, CHG_CY + CHG_W / 2,
                        Z_IN_TOP - 4.0 - CHG_T, Z_IN_TOP - 4.0),
         "xiao": box(XIAO_X, XIAO_X + 4.4, XIAO_Y0, XIAO_Y0 + XIAO_W, Z_FLOOR + 0.2, Z_FLOOR + 0.2 + XIAO_L),
@@ -460,6 +546,8 @@ class Build:
         self.spool = make_spool()
         self.cup = make_spring_cup()
         self.panel_frame = make_panel_frame()
+        self.pod = pod_parts()
+        self.clip = make_clip()
         self.refs = ref_parts()
 
     def yoke_for(self, d):
@@ -492,7 +580,7 @@ class Build:
             parts[f"cup_{i + 1}"] = self.cup.translate(V(SPRING_X, sy * SPRING_Y, CUP_SEAT_Z - 6.0))
         for i, s in enumerate(make_springs(rz)):
             parts[f"spring_{i + 1}"] = s
-        for k in ("cell", "charger", "xiao", "driver", "panel"):
+        for k in ("cable", "tie_wall", "charger", "xiao", "driver", "panel"):
             parts[k] = self.refs[k]
         info = {"rod": d, "yoke": size, "hole": hole, "roller_deflection": round(rz, 2),
                 "rod_centre_z": round(z_rod, 2), "axle_z": round(z_axle, 2),
@@ -530,11 +618,13 @@ class Build:
             clash(y, "cover")
         clash("spool_1", "yoke_1")
         clash("spool_1", "body")
-        for inner in ("cell", "charger", "xiao", "driver"):
+        for inner in ("cable", "tie_wall", "charger", "xiao", "driver"):
             clash(inner, "body")
             clash(inner, "cover")
             clash(inner, "arm")
-        clash("cell", "motor")
+        for other in ("motor", "driver", "xiao"):
+            clash("cable", other)
+            clash("tie_wall", other)
         clash("panel", "panel_frame")
         clash("panel_frame", "body")
         clash("cup_1", "cover")
@@ -542,9 +632,37 @@ class Build:
         for rz in (TRAVEL_DOWN, 0.0, TRAVEL_UP):
             moving = fuse(place_arm(self.arm, rz), place_arm(self.motor, rz), place_arm(self.roller, rz),
                           place_arm(self.orings[0], rz), place_arm(self.orings[1], rz))
-            for fixed in ("body", "cover", "cell", "charger", "xiao", "driver"):
+            for fixed in ("body", "cover", "cable", "tie_wall", "charger", "xiao", "driver"):
                 clash(f"arm set at {rz:+.0f}", fixed, pa=moving, pb=parts[fixed])
         return rows, ok, info
+
+    def check_pod(self):
+        """Every pair of parts in the battery box, and the room that the clips leave for the fabric. Returns (rows, ok)."""
+        rows, ok, p = [], True, self.pod
+        names = list(p)
+        screwed = {("battery_box", f"cap_screw_{i}") for i in (1, 2)} | {("cable_pod", "plug")}      # threads cut into the pilot hole; soldered
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                if (a, b) in screwed:
+                    continue
+                v = p[a].intersect(p[b]).Volume()
+                ok = ok and v <= 0.02
+                rows.append((f"{a} / {b}", f"{v:.3f} mm3", "ok" if v <= 0.02 else "CLASH"))
+        rail = cyl_z(CABLE_D / 2, 0, POD_H, 0, -(POD_W / 2 + RAIL_OFF))
+        case = rounded_square(POD_W, POD_R, 0, POD_H)
+        for what, gap, low, high in (
+                ("clip to rail: fabric pinched by 0.1 mm", p["clip_1"].distance(rail), FABRIC_T - 0.15, FABRIC_T - 0.05),
+                ("clip to box: fabric passes", p["clip_1"].distance(case), FABRIC_T + 0.5, 99.0),
+                ("cell to box wall", (POD_BORE - CELL_D) / 2, 0.3, 1.0)):
+            good = low <= gap <= high
+            ok = ok and good
+            rows.append((what, f"{gap:.2f} mm", "ok" if good else "WRONG GAP"))
+        for i in (1, 2):
+            for way in (-1, 1):
+                v = p[f"clip_{i}"].translate(V(0, 0, way * (FABRIC_T + 0.2))).intersect(p["battery_box"]).Volume()
+                ok = ok and v <= 0.02
+                rows.append((f"clip_{i} to the collar {'below' if way < 0 else 'above'}: fabric passes", f"{v:.3f} mm3", "ok" if v <= 0.02 else "TOO TIGHT"))
+        return rows, ok
 
 
 def export_all(b: Build, rods, drop):
@@ -557,6 +675,7 @@ def export_all(b: Build, rods, drop):
         "body": flip(b.body), "cover": b.cover, "arm": b.arm, "roller": upright(b.roller),
         "yoke_S": on_side(b.yoke_s), "yoke_L": on_side(b.yoke_l), "idler_spool": upright(b.spool),
         "spring_cup": b.cup, "panel_frame": panel.rotate(V(0, 0, 0), V(1, 0, 0), -90),
+        "battery_box": b.pod["battery_box"], "battery_cap": flip(b.pod["battery_cap"]), "cable_clip": b.clip,
     }
     summary = {}
     for name, shape in printable.items():
@@ -570,14 +689,20 @@ def export_all(b: Build, rods, drop):
               "rod": (0.55, 0.57, 0.60), "oring": (0.10, 0.10, 0.10), "motor": (0.75, 0.65, 0.30),
               "cell": (0.20, 0.55, 0.85), "charger": (0.10, 0.45, 0.25), "xiao": (0.10, 0.45, 0.25),
               "driver": (0.10, 0.45, 0.25), "panel": (0.08, 0.10, 0.30), "panel_frame": (0.80, 0.80, 0.78),
-              "cup": (0.95, 0.60, 0.15), "spring": (0.70, 0.70, 0.72), "bearing": (0.70, 0.70, 0.72)}
+              "cup": (0.95, 0.60, 0.15), "spring": (0.70, 0.70, 0.72), "bearing": (0.70, 0.70, 0.72),
+              "battery": (0.92, 0.92, 0.90), "clip": (0.95, 0.60, 0.15), "cable": (0.85, 0.85, 0.85), "plug": (0.10, 0.10, 0.10),
+              "ntc": (0.10, 0.10, 0.10), "tie": (0.10, 0.10, 0.10), "fuse": (0.10, 0.45, 0.25), "cap_screw": (0.70, 0.70, 0.72)}
+
+    def assembly(name, parts):
+        assy = cq.Assembly(name=name)
+        for part, shape in parts.items():
+            key = next((k for k in sorted(colors, key=len, reverse=True) if part.startswith(k)), "body")
+            assy.add(shape, name=part, color=cq.Color(*colors[key]))
+        return assy
+
     for d in rods:
-        parts, _ = b.placed(d)
-        assy = cq.Assembly(name=f"curtain_robot_rod_{d:g}mm")
-        for name, shape in parts.items():
-            key = next((k for k in sorted(colors, key=len, reverse=True) if name.startswith(k)), "body")
-            assy.add(shape, name=name, color=cq.Color(*colors[key]))
-        assy.save(str(OUT / f"assembly_rod_{d:g}mm.step"))
+        assembly(f"curtain_robot_rod_{d:g}mm", b.placed(d)[0]).save(str(OUT / f"assembly_rod_{d:g}mm.step"))
+    assembly("curtain_robot_battery_box", b.pod).save(str(OUT / "assembly_battery_box.step"))
     (OUT / "parts.json").write_text(json.dumps(summary, indent=2))
     return summary
 
@@ -586,8 +711,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--rod", type=float, action="append", help="extra rod diameter to check and export (mm)")
     ap.add_argument("--panel-drop", type=float, default=0.0, help="lower the solar panel by this much (0-20 mm)")
+    ap.add_argument("--cable", type=float, default=CABLE_D, help="outside diameter of the battery cable (mm)")
+    ap.add_argument("--fabric", type=float, default=FABRIC_T, help="thickness of the curtain fabric (mm)")
     ap.add_argument("--check-only", action="store_true")
     args = ap.parse_args()
+    globals().update(CABLE_D=args.cable, FABRIC_T=args.fabric)
     rods = [15.0, 25.0, 40.0] + [r for r in (args.rod or []) if r not in (15.0, 25.0, 40.0)]
 
     b = Build()
@@ -608,6 +736,17 @@ def main():
         report.append("| Pair | Result | |\n|---|---|---|")
         report += [f"| {a} | {v} | {s} |" for a, v, s in rows]
         report.append("")
+    rows, ok = b.check_pod()
+    all_ok = all_ok and ok
+    print(f"\nbattery box -> {'OK' if ok else 'FAIL'}")
+    for r in rows:
+        if r[2] != "ok":
+            print("   ", *r)
+    report.append(f"## Battery box: {'OK' if ok else 'FAIL'}\n")
+    report.append(f"- Cable {CABLE_D:g} mm, fabric {FABRIC_T:g} mm (`--cable`, `--fabric`)\n")
+    report.append("| Pair | Result | |\n|---|---|---|")
+    report += [f"| {a} | {v} | {s} |" for a, v, s in rows]
+    report.append("")
     # which yoke and hole for every rod size
     report.append("## Yoke and hole by rod diameter\n\n| Rod | Yoke | Hole (mm below idler axle) | Roller pressed down from mid travel | Leg depth in socket |\n|---|---|---|---|---|")
     for d in range(15, 41):

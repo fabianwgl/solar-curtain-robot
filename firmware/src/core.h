@@ -106,7 +106,7 @@ class MoveGuard {
 // ---------------------------------------------------------------- battery
 enum class Battery : uint8_t { Normal = 0, Low = 1, Critical = 2 };
 constexpr uint16_t LOW_MV = 3500;       // resting voltage: about 10-15 % left [estimate]
-constexpr uint16_t CRITICAL_MV = 3350;  // about 5 % left: no more moves [estimate]
+constexpr uint16_t CRITICAL_MV = 3450;  // about 5-10 % left: no more moves. 0.1 V of it is for the battery cable: docs/calculations.md, 7 [estimate]
 constexpr uint16_t RECOVER_MV = 100;    // must rise this far above a limit before the state improves
 
 inline Battery batteryState(Battery was, uint16_t mv) {

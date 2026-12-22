@@ -6,7 +6,7 @@ A later review found some of these numbers too optimistic: see "Known issues" in
 
 ## 1. Push force
 
-- Curtain 1.0 kg (a light curtain) = 9.8 N on the rod.
+- Load on the rings 1.0 kg = 9.8 N on the rod: a light curtain of up to 0.88 kg plus the battery box with its cable, 0.12 kg [EST].
 - Ring friction coefficient 0.2-0.6 [EST] gives 2.0-5.9 N to slide the rings.
 - Robot's own rolling drag 1.0 N [EST]. Worst case to move: **6.9 N**.
 - Design push force with x1.5 margin: **10.3 N**.
@@ -88,5 +88,26 @@ North-facing or heavily shaded windows do not cover a 5 min poll in winter: poll
 - bq25185 with its standard 10 k / B3435 NTC: bias 38 uA, trips at 0.115 V and 1.0075 V [DS]
   = 3.03 k and 26.5 k = charging stops above **60 C** and below **2 C** (calculated).
 - Gap: hardware allows charging between 45 and 60 C. Firmware closes it: every 5 min or less it reads the same NTC on the cell and pulls the charger's /CE pin high at 45 C and above. Not tested on hardware; the chip's reading error is worth about +-2 C here [EST].
-- Option (not tested): a 6.8 k / B4200 NTC plus 220 ohm in series moves the hardware window to -1 to 45 C (calculated).
+- An NTC that makes the charger itself stop at 45 C (6.8 k / B4200 plus 220 ohm) is no longer planned: from 52 C its voltage is below 90 mV, which the charger takes for a pressed off-button [DS]. The standard NTC gets there at 68 C.
+
+## 7. Battery box and cable
+
+Only the cell has the 45 C limit, so only the cell leaves the robot: it hangs in a box on the room side of the curtain, in its shade.
+
+Loss, there and back, with 1 m of cable: two 0.5 mm2 cores 78 mohm [DS], plug 2.4 mohm [DS], fuse 29.5 mohm [DS] = **110 mohm**.
+
+| When | Current | Voltage lost |
+|---|---|---|
+| Moving, worst-case load | 0.41 A | 45 mV |
+| Stalled, full cell | 1.05 A | 115 mV |
+| Charging in full sun | 0.17 A | 18 mV |
+
+- Lowest voltage at which the firmware still moves: 3.45 V instead of 3.35 V. A stall then pulls the charger's battery pin down to 3.25 V, as before the cable (3.25 V) [EST]. The firmware stops at 3.10 V, the charger cuts off at 3.0 V [DS].
+- The NTC has two thin wires of its own. On the battery's minus wire the charging current would make it read 1 C too cold at 45 C. Its own wires add 0.5 ohm to 4.8 kohm: nothing.
+- Fuse 3 A: carries 3 A for at least 4 h, opens within 0.3 s at 8.25 A [DS]. It protects the cable, the cell's own circuit protects the cell.
+- Weight: cell 48 g, printed box and cap 30 g, 1 m of cable 38 g, plug, fuse, screws, 8 clips 8 g = **124 g** [EST].
+- Temperature [EST]: with 27 C in the room and the sunlit curtain at 45 C the box settles at about **34 C**; with 35 C and 55 C at about 43 C. The NTC and the 45 C stop stay for days that are worse.
+- Shade: the box stands out 29 mm from the fabric. 50 mm behind the curtain's edge the sun misses it up to 60 degrees from the side.
+- Length: at most the rod's height above the floor minus 1.8 m, and never more than 1 m. The plug and the box add 154 mm below the cable, so the box ends 1.62 m or more above the floor.
+- Clip: each arm opens 0.6 mm to pass over cable and fabric. That stretches it 2.0 % (PETG V0 yields at 3.5 % [DS]). Pushing it on or pulling it off takes about 19 N [EST].
 
