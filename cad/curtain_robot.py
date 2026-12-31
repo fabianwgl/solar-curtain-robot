@@ -92,6 +92,8 @@ PLATE_T = 2.0
 Z_IN_TOP = Z_TOP - PLATE_T  # inner ceiling (+1)
 Z_FLOOR = -34.0             # inner floor = top of the cover
 COVER_T = 2.0
+COVER_BOSS_R = 3.5          # radius of the M3 cover screw posts
+COVER_BOSS_CLEARANCE = 0.5  # radial clearance to raised features on the cover
 WALL_END, WALL_WIN, WALL_ROOM = 3.0, 3.0, 2.4
 X_IN = BX - WALL_END
 Y_IN0, Y_IN1 = BY0 + WALL_WIN, BY1 - WALL_ROOM
@@ -335,7 +337,7 @@ def make_body():
     # bosses for the cover screws (M3 thread-forming)
     boss_xy = cover_screw_positions()
     for x, y in boss_xy:
-        add.append(cyl_z(3.5, Z_FLOOR, Z_IN_TOP, x, y))
+        add.append(cyl_z(COVER_BOSS_R, Z_FLOOR, Z_IN_TOP, x, y))
         sub.append(cyl_z(1.35, Z_FLOOR - 1, Z_FLOOR + 12, x, y))
 
     # USB-C socket: its board hangs under the top plate on two M2.5 screws, its front edge against the room-side wall.
@@ -370,15 +372,24 @@ def cover_screw_positions():
 
 
 BUTTON_XY = (50.0, 36.0)
+BUTTON_MOUNT_H = 3.0
 CUP_SEAT_Z = -22.1          # spring seat height at the nominal preload
 
 
 def make_cover():
     outer = (cq.Workplane("XY").workplane(offset=Z_FLOOR - COVER_T).center(0, (BY0 + BY1) / 2)
              .rect(2 * BX, BY1 - BY0).extrude(COVER_T).edges("|Z").fillet(3.0)).val()
+    # Relieve the raised button mount around the body screw posts without cutting
+    # into the cover plate, the screw holes or the button pocket itself.
+    button_mount = box(BUTTON_XY[0] - 5, BUTTON_XY[0] + 5, BUTTON_XY[1] - 5, BUTTON_XY[1] + 5,
+                       Z_FLOOR, Z_FLOOR + BUTTON_MOUNT_H)
+    button_mount = cut(button_mount, *[
+        cyl_z(COVER_BOSS_R + COVER_BOSS_CLEARANCE, Z_FLOOR - 1, Z_FLOOR + BUTTON_MOUNT_H + 1, x, y)
+        for x, y in cover_screw_positions()
+    ])
     add = [
         box(-24.5, -11.5, -11.5, 11.5, Z_FLOOR, Z_FLOOR + 15.0),                      # spring cup guide: holds the cup over 6 mm of preload
-        box(BUTTON_XY[0] - 5, BUTTON_XY[0] + 5, BUTTON_XY[1] - 5, BUTTON_XY[1] + 5, Z_FLOOR, Z_FLOOR + 3.0),
+        button_mount,
     ]
     sub = []
     for sy in (-1, 1):
@@ -671,6 +682,11 @@ class Build:
             ok = ok and good
             rows.append((f"{a} touches {b}", f"gap {dist:.3f} mm", "ok" if good else "NO CONTACT"))
 
+        clash("body", "cover")  # catch interference between the cover features and body posts
+        # The plate contacts the ends of the posts by design; check radial clearance above it.
+        boss_keepouts = [cyl_z(COVER_BOSS_R + COVER_BOSS_CLEARANCE, Z_FLOOR, Z_IN_TOP, x, y)
+                         for x, y in cover_screw_positions()]
+        clash("cover", "cover screw post clearance", pb=fuse(*boss_keepouts))
         for other in ("body", "cover", "arm", "motor", "yoke_1", "yoke_2", "panel_frame", "roller"):
             clash("rod", other)
         touch("rod", "oring_1")

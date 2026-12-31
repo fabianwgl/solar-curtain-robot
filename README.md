@@ -62,7 +62,7 @@ The firmware stops a move when the supply sags below 3.05 V, and refuses to move
 
 ## Known issues
 
-From design reviews and from the work on v3. Points 4, 5 and 7 to 9 are not fixed in these files yet:
+From design reviews and from the work on v3. Points 4, 5, 7 and 8 are not fixed in these files yet:
 
 1. **Battery heat, mostly settled in v3.** The box should stay at about 36 C on a sunny day with 27 C in the room, and at about 45 C in a heat wave
    (estimates, nothing measured). The charger now stops by itself at about 45 C, also when the firmware hangs; with all tolerances somewhere
@@ -79,8 +79,9 @@ From design reviews and from the work on v3. Points 4, 5 and 7 to 9 are not fixe
 6. **Empty battery.** Below 3.0 V the charger disconnects the cell. It needs sun, or a phone charger on the box. USB on the XIAO is only for flashing.
 7. **The cover bends** about 1.1-1.5 mm under the springs (calculated). It needs two more screws next to them.
 8. **Springs:** the stiffness depends on the free length. For 20-28 N: 2.4-3.6 N/mm at 25 mm, 1.7-2.2 N/mm at 30 mm.
-9. **The cover touches a screw post** next to the button: 4 mm3 of overlap at every rod size. The fit check does not test that pair,
-   so its "ALL OK" does not cover it.
+9. **Button mount / screw post, fixed in CAD.** A relief in the raised button mount provides 0.5 mm radial clearance without
+   moving the screw or button. The fit check now checks the body against the cover and the radial clearance around every post.
+   Not yet verified on a physical print.
 
 ## What is in this folder
 
